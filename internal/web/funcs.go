@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html/template"
 	"math"
+	"net/http"
 	"sort"
 	"strconv"
 	"strings"
@@ -14,27 +15,60 @@ import (
 	"awlr/internal/store"
 )
 
-var wib = func() *time.Location {
-	l, err := time.LoadLocation("Asia/Jakarta")
-	if err != nil {
-		return time.FixedZone("WIB", 7*3600)
-	}
-	return l
-}()
+// Zona waktu Indonesia. Tanpa musim panas, jadi zona tetap sudah tepat.
+type tzZone struct {
+	Code, Label, IANA string
+	Offset            int // jam dari UTC
+	Loc               *time.Location
+}
 
-var funcMap = template.FuncMap{
+var zones = []tzZone{
+	{"WIB", "WIB (UTC+7): Jawa, Sumatra, Kalimantan Barat & Tengah", "Asia/Jakarta", 7, time.FixedZone("WIB", 7*3600)},
+	{"WITA", "WITA (UTC+8): Bali, NTB, NTT, Sulawesi, Kalimantan Timur & Selatan", "Asia/Makassar", 8, time.FixedZone("WITA", 8*3600)},
+	{"WIT", "WIT (UTC+9): Maluku dan Papua", "Asia/Jayapura", 9, time.FixedZone("WIT", 9*3600)},
+}
+
+// zoneOf mengembalikan zona dengan kode tersebut; kode tak dikenal dianggap WIB.
+func zoneOf(code string) tzZone {
+	for _, z := range zones {
+		if z.Code == code {
+			return z
+		}
+	}
+	return zones[0]
+}
+
+// userZone: zona waktu tampilan pengguna yang sedang masuk (tamu memakai WIB).
+func userZone(r *http.Request) tzZone {
+	if u := currentUser(r); u != nil {
+		return zoneOf(u.Timezone)
+	}
+	return zones[0]
+}
+
+// zoneFuncs: fungsi template yang bergantung pada zona waktu pengguna.
+func zoneFuncs(z tzZone) template.FuncMap {
+	f := func(t time.Time) string { return t.In(z.Loc).Format("02-01-2006 15.04.05") }
+	return template.FuncMap{
+		"fmtTime": f,
+		"fmtTimeP": func(t *time.Time) string {
+			if t == nil {
+				return "-"
+			}
+			return f(*t)
+		},
+		"tz":     func() string { return z.Code },
+		"tzIANA": func() string { return z.IANA },
+		"tzOff":  func() int { return z.Offset },
+	}
+}
+
+var funcMap = mergeFuncs(zoneFuncs(zones[0]), template.FuncMap{
 	"offsetCM": offsetCM,
 	"inputCM": func(m float64) string {
 		return strings.TrimRight(strings.TrimRight(strconv.FormatFloat(m*100, 'f', 1, 64), "0"), ".")
 	},
-	"icon":    icon,
-	"fmtTime": fmtTime,
-	"fmtTimeP": func(t *time.Time) string {
-		if t == nil {
-			return "-"
-		}
-		return fmtTime(*t)
-	},
+	"icon": icon,
 	"isoTime": func(t *time.Time) string {
 		if t == nil {
 			return ""
@@ -89,10 +123,13 @@ var funcMap = template.FuncMap{
 		}
 		return m
 	},
-}
+})
 
-func fmtTime(t time.Time) string {
-	return t.In(wib).Format("02-01-2006 15.04.05")
+func mergeFuncs(a, b template.FuncMap) template.FuncMap {
+	for k, v := range b {
+		a[k] = v
+	}
+	return a
 }
 
 // fmtNum memformat angka gaya Indonesia: koma desimal, titik ribuan.

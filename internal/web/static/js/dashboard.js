@@ -21,12 +21,11 @@
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   }).addTo(map);
 
-  const STATUS_TEXT = { online: "Online", offline: "Offline" };
 
   const notification = document.getElementById("latest-alarm");
   const notificationEmpty = document.getElementById("notification-empty");
-  const clockFormat = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
-  const dateFormat = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const clockFormat = new Intl.DateTimeFormat("id-ID", { timeZone: A.tz.iana, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+  const dateFormat = new Intl.DateTimeFormat("id-ID", { timeZone: A.tz.iana, weekday: "long", day: "numeric", month: "long", year: "numeric" });
   function updateNotificationClock() {
     const now = new Date();
     document.getElementById("notification-clock").textContent = clockFormat.format(now).replace(/\./g, ":");

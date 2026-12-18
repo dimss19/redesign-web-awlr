@@ -47,7 +47,7 @@ func (s *Server) loginSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if u.LockedUntil != nil && u.LockedUntil.After(time.Now()) {
-		fail("Akun dikunci sementara karena 5 kali salah password. Coba lagi setelah " + u.LockedUntil.In(wib).Format("15.04") + " WIB.")
+		fail("Akun dikunci sementara karena 5 kali salah password. Coba lagi setelah " + u.LockedUntil.In(zoneOf(u.Timezone).Loc).Format("15.04") + " " + zoneOf(u.Timezone).Code + ".")
 		return
 	}
 	if !auth.CheckPassword(password, u.PasswordHash) {

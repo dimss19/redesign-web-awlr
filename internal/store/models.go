@@ -36,6 +36,7 @@ type User struct {
 	LockedUntil  *time.Time
 	LastLogin    *time.Time
 	CreatedAt    time.Time
+	Timezone     string // WIB | WITA | WIT
 
 	// Stasiun yang boleh diakses Operator (diisi saat sesi dimuat). Administrator selalu bisa semua.
 	StationIDs map[int64]bool

@@ -13,8 +13,11 @@
     return nf[k].format(n);
   }
 
+  // Zona waktu tampilan pengguna (diatur Administrator): WIB, WITA, atau WIT.
+  const tz = { iana: document.body.dataset.tz || "Asia/Jakarta", code: document.body.dataset.tzcode || "WIB", off: Number(document.body.dataset.tzoff || 7) };
+  tz.iso = `+${String(tz.off).padStart(2, "0")}:00`;
   const dtf = new Intl.DateTimeFormat("id-ID", {
-    timeZone: "Asia/Jakarta", day: "2-digit", month: "2-digit", year: "numeric",
+    timeZone: tz.iana, day: "2-digit", month: "2-digit", year: "numeric",
     hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
   });
   function parts(d) {
@@ -108,11 +111,14 @@
 
   document.addEventListener("submit", async (e) => {
     const f = e.target;
-    if (!(f instanceof HTMLFormElement) || !f.dataset.confirm || f.dataset.confirmed) return;
+    const by = e.submitter;
+    // Tombol boleh punya konfirmasi sendiri; tombol tanpa formaction memakai konfirmasi form.
+    const msg = by && by.hasAttribute("formaction") ? by.dataset.confirm : (by && by.dataset.confirm) || f.dataset.confirm;
+    if (!(f instanceof HTMLFormElement) || !msg || f.dataset.confirmed) { delete f.dataset.confirmed; return; }
     e.preventDefault();
     if (f.dataset.danger !== undefined && !f.checkValidity()) { f.reportValidity(); return; }
-    const ok = await confirmDialog(f.dataset.confirm, { danger: f.dataset.danger !== undefined, okText: f.dataset.danger !== undefined ? "Ya, hapus" : "Ya, simpan" });
-    if (ok) { f.dataset.confirmed = "1"; f.requestSubmit ? f.requestSubmit() : f.submit(); }
+    const ok = await confirmDialog(msg, { danger: f.dataset.danger !== undefined, okText: f.dataset.danger !== undefined ? "Ya, hapus" : "Ya, lanjutkan" });
+    if (ok) { f.dataset.confirmed = "1"; f.requestSubmit ? f.requestSubmit(by) : f.submit(); }
   });
   document.querySelectorAll("select[data-autosubmit]").forEach((s) => s.addEventListener("change", () => s.form.submit()));
   document.querySelectorAll(".flash-close").forEach((b) => b.addEventListener("click", () => b.closest(".flash").remove()));
@@ -172,10 +178,10 @@
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") um.open = false; });
   }
 
-  // ---- Jam WIB & umur data ----
+  // ---- Jam & umur data ----
   const clock = document.getElementById("clock");
   function tick() {
-    if (clock) { const p = parts(new Date()); clock.textContent = `${p.hour}.${p.minute}.${p.second} WIB`; }
+    if (clock) { const p = parts(new Date()); clock.textContent = `${p.hour}.${p.minute}.${p.second} ${tz.code}`; }
     document.querySelectorAll("[data-age]").forEach((el) => {
       const v = el.dataset.age;
       el.textContent = v ? `${fmtTime(v)} (${timeAgo(v)})` : "Belum ada data";
@@ -231,5 +237,5 @@
     return s.alert || "online";
   }
 
-  window.App = { csrf, fmt, fmtTime, fmtShort, timeAgo, esc, api, toast, confirm: confirmDialog, on, pageData, statusClass, isAdmin: body.dataset.role === "admin" };
+  window.App = { tz, csrf, fmt, fmtTime, fmtShort, timeAgo, esc, api, toast, confirm: confirmDialog, on, pageData, statusClass, isAdmin: body.dataset.role === "admin" };
 })();

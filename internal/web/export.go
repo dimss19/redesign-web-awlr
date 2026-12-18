@@ -1,10 +1,8 @@
 package web
 
 import (
-	"bytes"
 	"encoding/csv"
 	"fmt"
-	"image"
 	"math"
 	"net/http"
 	"strconv"
@@ -17,8 +15,8 @@ import (
 	"github.com/xuri/excelize/v2"
 )
 
-// Unduh riwayat stasiun sebagai CSV, Excel, atau PDF. Kolom, tanda desimal,
-// pemisah, format waktu, dan judul mengikuti Pengaturan > Format Unduhan Data.
+// Unduh riwayat stasiun sebagai PDF, Excel, atau CSV. Isi dan tampilan mengikuti
+// Pengaturan > Laporan (format bawaan administrator, atau format milik operator).
 
 type expCol struct {
 	Label string
@@ -27,7 +25,7 @@ type expCol struct {
 	Get   func(p store.Point) *float64
 }
 
-func exportCols(st *store.Station, cfg ExportCfg) []expCol {
+func exportCols(st *store.Station, cfg ReportCfg) []expCol {
 	cols := []expCol{{"Elevasi muka air (m)", "Elevasi (m)", 3, func(p store.Point) *float64 { return p.Elevation }}}
 	if cfg.Columns["distance"] {
 		cols = append(cols, expCol{"Jarak sensor ke muka air (m)", "Jarak sensor (m)", 3, func(p store.Point) *float64 { return p.Distance }})
@@ -52,6 +50,31 @@ func fmtDec(v float64, dec int, sep string) string {
 	return s
 }
 
+// reportReq: permintaan satu unduhan.
+type reportReq struct {
+	From, To time.Time
+	Period   string // harian | mingguan | bulanan | tahunan | rentang
+	Interval string // kunci reportIntervals
+	View     bool   // PDF dibuka di browser, bukan diunduh
+	Preview  bool   // pratinjau dari Pengaturan
+	Zone     tzZone // zona waktu pengguna
+}
+
+var periodLabels = map[string]string{"harian": "Laporan Harian", "mingguan": "Laporan Mingguan", "bulanan": "Laporan Bulanan", "tahunan": "Laporan Tahunan", "rentang": "Rentang Khusus"}
+
+const (
+	maxRawRows = 300000 // batas data mentah per unduhan Excel/CSV
+	autoRawMax = 100000 // "otomatis": di atas ini dirata-rata per jam
+	pdfMaxRows = 1500   // tabel PDF tetap layak dibaca
+)
+
+var monthsID = [...]string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
+
+// dateID: tanggal panjang bahasa Indonesia; t sudah dalam zona yang diinginkan.
+func dateID(t time.Time) string {
+	return fmt.Sprintf("%d %s %d", t.Day(), monthsID[t.Month()-1], t.Year())
+}
+
 func (s *Server) export(w http.ResponseWriter, r *http.Request) {
 	st, err := s.stationFor(r)
 	if s.notFound(w, r, err) {
@@ -62,100 +85,107 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request) {
 		s.errorPage(w, r, http.StatusBadRequest, "Rentang tidak valid", err.Error()+".")
 		return
 	}
-	format := r.URL.Query().Get("format")
-	if format != "xlsx" && format != "pdf" {
-		format = "csv"
+	q := r.URL.Query()
+	cfg := s.reportFor(r)
+	req := reportReq{From: from, To: to, Period: q.Get("periode"), Interval: q.Get("interval"), View: q.Get("view") == "1", Zone: userZone(r)}
+	if _, ok := periodLabels[req.Period]; !ok {
+		req.Period = "rentang"
 	}
-	cfg := s.ExportCfg(r.Context())
-	cols := exportCols(st, cfg)
-	name := fmt.Sprintf("riwayat_%s_%s_%s", st.Code, from.In(wib).Format("20060102"), to.In(wib).Format("20060102"))
+	if intervalOf(req.Interval) < 0 {
+		req.Interval = cfg.Interval
+	}
+	switch q.Get("format") {
+	case "pdf":
+		s.writeReportPDF(w, r, st, cfg, req)
+	case "xlsx":
+		s.writeTable(w, r, st, cfg, req, true)
+	default:
+		s.writeTable(w, r, st, cfg, req, false)
+	}
+}
 
-	if format == "pdf" {
-		s.exportPDF(w, r, st, cfg, cols, from, to, name)
-		return
+func fileName(st *store.Station, req reportReq, ext string) string {
+	return fmt.Sprintf("laporan_%s_%s_%s.%s", st.Code, req.From.In(req.Zone.Loc).Format("20060102"), req.To.In(req.Zone.Loc).Format("20060102"), ext)
+}
+
+// rowsFor mengambil baris data sesuai pilihan isi data. Mengembalikan kunci isi data yang benar-benar dipakai.
+func (s *Server) rowsFor(r *http.Request, st *store.Station, req reportReq, maxRows int) ([]store.Point, string, int, error) {
+	_, total, err := s.Store.HistoryPage(r.Context(), st.ID, req.From, req.To, 1, 0)
+	if err != nil {
+		return nil, "", 0, err
 	}
-	pts, _, err := s.Store.HistoryPage(r.Context(), st.ID, from, to, 0, 0)
+	key := req.Interval
+	if key == "auto" {
+		key = "raw"
+		if total > autoRawMax {
+			key = "1h"
+		}
+	}
+	bucket := intervalOf(key)
+	// Terlalu banyak baris: naikkan selang rata-rata sampai muat.
+	for _, iv := range reportIntervals[2:] {
+		n := total
+		if bucket > 0 {
+			n = int(req.To.Sub(req.From) / bucket)
+		}
+		if n <= maxRows {
+			break
+		}
+		if iv.D > bucket {
+			key, bucket = iv.Key, iv.D
+		}
+	}
+	rows, err := s.Store.Series(r.Context(), st.ID, req.From, req.To, bucket)
+	return rows, key, total, err
+}
+
+func dataLabel(key string) string {
+	if key == "raw" {
+		return "Data mentah"
+	}
+	return intervalLabel(key)
+}
+
+func (s *Server) writeTable(w http.ResponseWriter, r *http.Request, st *store.Station, cfg ReportCfg, req reportReq, xlsx bool) {
+	rows, key, total, err := s.rowsFor(r, st, req, maxRawRows)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	s.audit(r, "ekspor_riwayat", "station", st.Code, map[string]any{"format": format, "baris": len(pts)})
-	tl := cfg.TimeLayout()
-
-	if format == "xlsx" {
-		f := excelize.NewFile()
-		defer f.Close()
-		sheet := "Riwayat"
-		f.SetSheetName("Sheet1", sheet)
-		sw, err := f.NewStreamWriter(sheet)
-		if err != nil {
-			s.serverError(w, r, err)
-			return
-		}
-		_ = sw.SetColWidth(1, 1, 22)
-		_ = sw.SetColWidth(2, len(cols)+1, 20)
-		bold, _ := f.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true, Size: 14, Color: "0A2353"}})
-		hdrStyle, _ := f.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true, Color: "FFFFFF"},
-			Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{"0F3D8C"}}})
-		brand := s.brandFor(r)
-		meta := [][]any{
-			{excelize.Cell{StyleID: bold, Value: brand.Name}},
-			{cfg.Title},
-			{"Stasiun", fmt.Sprintf("%s (%s)", st.Name, st.Code)},
-			{"Lokasi", st.Location},
-			{"Periode", from.In(wib).Format(tl) + " s/d " + to.In(wib).Format(tl) + " WIB"},
-			{},
-		}
-		row := 1
-		for _, m := range meta {
-			c, _ := excelize.CoordinatesToCellName(1, row)
-			_ = sw.SetRow(c, m)
-			row++
-		}
-		hdr := []any{excelize.Cell{StyleID: hdrStyle, Value: "Waktu (WIB)"}}
-		for _, c := range cols {
-			hdr = append(hdr, excelize.Cell{StyleID: hdrStyle, Value: c.Label})
-		}
-		c, _ := excelize.CoordinatesToCellName(1, row)
-		_ = sw.SetRow(c, hdr)
-		row++
-		for i := len(pts) - 1; i >= 0; i-- {
-			p := pts[i]
-			vals := []any{p.TS.In(wib).Format(tl)}
-			for _, col := range cols {
-				if v := col.Get(p); v != nil {
-					vals = append(vals, *rnd(v, pow10(col.Dec)))
-				} else {
-					vals = append(vals, "")
-				}
-			}
-			c, _ := excelize.CoordinatesToCellName(1, row)
-			_ = sw.SetRow(c, vals)
-			row++
-		}
-		if err := sw.Flush(); err != nil {
-			s.serverError(w, r, err)
-			return
-		}
-		w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`.xlsx"`)
-		_ = f.Write(w)
+	// Data mentah diminta tegas: jangan diam-diam diganti rata-rata.
+	if req.Interval == "raw" && key != "raw" {
+		s.errorPage(w, r, http.StatusBadRequest, "Data terlalu banyak",
+			fmt.Sprintf("Periode ini berisi %d baris data mentah (batas %d). Pilih isi data rata-rata per jam atau per hari.", total, maxRawRows))
 		return
 	}
+	format := "csv"
+	if xlsx {
+		format = "xlsx"
+	}
+	s.audit(r, "ekspor_riwayat", "station", st.Code, map[string]any{"format": format, "baris": len(rows), "periode": req.Period, "isi": key})
+	if xlsx {
+		s.writeXLSX(w, r, st, cfg, req, rows, key)
+	} else {
+		writeCSV(w, st, cfg, req, rows)
+	}
+}
 
+func writeCSV(w http.ResponseWriter, st *store.Station, cfg ReportCfg, req reportReq, rows []store.Point) {
+	cols := exportCols(st, cfg)
+	tl := cfg.TimeLayout()
+	name := fileName(st, req, "csv")
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`.csv"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
 	_, _ = w.Write([]byte("\xEF\xBB\xBF")) // BOM agar Excel membaca UTF-8
 	cw := csv.NewWriter(w)
 	cw.Comma = rune(cfg.Sep[0])
-	hdr := []string{"Waktu (WIB)"}
+	hdr := []string{"Waktu (" + req.Zone.Code + ")"}
 	for _, c := range cols {
 		hdr = append(hdr, c.Label)
 	}
 	_ = cw.Write(hdr)
-	for i := len(pts) - 1; i >= 0; i-- {
-		p := pts[i]
-		rec := []string{p.TS.In(wib).Format(tl)}
+	for _, p := range rows {
+		rec := []string{p.TS.In(req.Zone.Loc).Format(tl)}
 		for _, col := range cols {
 			if v := col.Get(p); v != nil {
 				rec = append(rec, fmtDec(*v, col.Dec, cfg.Decimal))
@@ -168,283 +198,141 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request) {
 	cw.Flush()
 }
 
-// ---- PDF ----
+func (s *Server) writeXLSX(w http.ResponseWriter, r *http.Request, st *store.Station, cfg ReportCfg, req reportReq, rows []store.Point, key string) {
+	cols := exportCols(st, cfg)
+	tl := cfg.TimeLayout()
+	name := fileName(st, req, "xlsx")
 
-const pdfMaxRows = 1500
-
-var pdfBuckets = []time.Duration{0, 5 * time.Minute, 15 * time.Minute, 30 * time.Minute, time.Hour,
-	3 * time.Hour, 6 * time.Hour, 12 * time.Hour, 24 * time.Hour}
-
-func bucketLabel(d time.Duration) string {
-	switch {
-	case d >= 24*time.Hour:
-		return "per hari"
-	case d >= time.Hour:
-		return fmt.Sprintf("per %d jam", int(d.Hours()))
-	default:
-		return fmt.Sprintf("per %d menit", int(d.Minutes()))
+	f := excelize.NewFile()
+	defer f.Close()
+	sheet := "Laporan"
+	f.SetSheetName("Sheet1", sheet)
+	sw, err := f.NewStreamWriter(sheet)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
 	}
+	_ = sw.SetColWidth(1, 1, 22)
+	_ = sw.SetColWidth(2, len(cols)+1, 20)
+	accent := cfg.Accent
+	big, _ := f.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true, Size: 14, Color: accent}})
+	bold, _ := f.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true}})
+	muted, _ := f.NewStyle(&excelize.Style{Font: &excelize.Font{Color: "5B6B82"}})
+	hdrStyle, _ := f.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true, Color: "FFFFFF"},
+		Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{accent}}})
+	org1, org2 := kopNames(cfg, s.brandFor(r))
+	meta := [][]any{{excelize.Cell{StyleID: big, Value: org1}}}
+	for _, v := range []string{org2, cfg.Address, cfg.Contact} {
+		if v != "" {
+			meta = append(meta, []any{excelize.Cell{StyleID: muted, Value: v}})
+		}
+	}
+	meta = append(meta, []any{},
+		[]any{excelize.Cell{StyleID: bold, Value: cfg.Title}},
+		[]any{"Stasiun", fmt.Sprintf("%s (%s)", st.Name, st.Code)},
+		[]any{"Lokasi", st.Location},
+		[]any{"Periode", periodLabels[req.Period] + ": " + req.From.In(req.Zone.Loc).Format(tl) + " s/d " + req.To.In(req.Zone.Loc).Format(tl) + " " + req.Zone.Code},
+		[]any{"Isi data", dataLabel(key)},
+		[]any{})
+	row := 1
+	for _, m := range meta {
+		c, _ := excelize.CoordinatesToCellName(1, row)
+		_ = sw.SetRow(c, m)
+		row++
+	}
+	hdr := []any{excelize.Cell{StyleID: hdrStyle, Value: "Waktu (" + req.Zone.Code + ")"}}
+	for _, c := range cols {
+		hdr = append(hdr, excelize.Cell{StyleID: hdrStyle, Value: c.Label})
+	}
+	c, _ := excelize.CoordinatesToCellName(1, row)
+	_ = sw.SetRow(c, hdr)
+	row++
+	for _, p := range rows {
+		vals := []any{p.TS.In(req.Zone.Loc).Format(tl)}
+		for _, col := range cols {
+			if v := col.Get(p); v != nil {
+				vals = append(vals, *rnd(v, pow10(col.Dec)))
+			} else {
+				vals = append(vals, "")
+			}
+		}
+		c, _ := excelize.CoordinatesToCellName(1, row)
+		_ = sw.SetRow(c, vals)
+		row++
+	}
+	if err := sw.Flush(); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	_ = f.Write(w)
 }
 
-func (s *Server) exportPDF(w http.ResponseWriter, r *http.Request, st *store.Station, cfg ExportCfg, cols []expCol, from, to time.Time, name string) {
-	ctx := r.Context()
-	_, total, err := s.Store.HistoryPage(ctx, st.ID, from, to, 1, 0)
-	if err != nil {
-		s.serverError(w, r, err)
-		return
+// kopNames: baris nama instansi pada kop. Kosong = nama aplikasi.
+func kopNames(cfg ReportCfg, b Brand) (string, string) {
+	if cfg.Org1 != "" {
+		return cfg.Org1, cfg.Org2
 	}
-	// Tabel PDF dibatasi agar tetap layak dibaca: rentang panjang dirata-rata.
-	bucket := time.Duration(0)
-	span := to.Sub(from)
-	if total > pdfMaxRows {
-		for _, b := range pdfBuckets[1:] {
-			bucket = b
-			if int(span/b) <= pdfMaxRows {
-				break
-			}
-		}
+	org2 := cfg.Org2
+	if org2 == "" {
+		org2 = b.Tagline
 	}
-	rows, err := s.Store.Series(ctx, st.ID, from, to, bucket)
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	chart, err := s.Store.Series(ctx, st.ID, from, to, bucketFor(from, to))
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	s.audit(r, "ekspor_riwayat", "station", st.Code, map[string]any{"format": "pdf", "baris": len(rows)})
+	return b.Name, org2
+}
 
-	brand := s.brandFor(r)
-	tl := cfg.TimeLayout()
-	pdf := fpdf.New("P", "mm", "A4", "")
-	tr := pdf.UnicodeTranslatorFromDescriptor("")
-	pdf.SetMargins(12, 12, 12)
-	pdf.SetAutoPageBreak(false, 14)
-	pdf.SetTitle(cfg.Title+" - "+st.Name, true)
-	pdf.SetAuthor(brand.Name, true)
-	pdf.AliasNbPages("{nb}")
-	generated := time.Now().In(wib).Format(tl)
-	pdf.SetFooterFunc(func() {
-		pdf.SetY(-11)
-		pdf.SetFont("Helvetica", "", 7.5)
-		pdf.SetTextColor(110, 122, 140)
-		pdf.CellFormat(95, 5, tr(brand.Name+"  |  Dicetak "+generated+" WIB"), "", 0, "L", false, 0, "")
-		pdf.CellFormat(91, 5, fmt.Sprintf("Halaman %d dari {nb}", pdf.PageNo()), "", 0, "R", false, 0, "")
-	})
-	pdf.AddPage()
-
-	// Kop: logo operator + nama + judul
-	x0, y0 := 12.0, 12.0
-	textX := x0
-	if logo, kind := logoForPrint(brand); logo != nil {
-		if cfgImg, _, err := image.DecodeConfig(bytes.NewReader(logo)); err == nil && cfgImg.Height > 0 {
-			h := 20.0
-			wd := h * float64(cfgImg.Width) / float64(cfgImg.Height)
-			if wd > 40 {
-				wd, h = 40, 40*float64(cfgImg.Height)/float64(cfgImg.Width)
-			}
-			pdf.RegisterImageOptionsReader("logo", fpdf.ImageOptions{ImageType: kind}, bytes.NewReader(logo))
-			pdf.ImageOptions("logo", x0, y0, wd, h, false, fpdf.ImageOptions{ImageType: kind}, 0, "")
-			textX = x0 + wd + 5
+// reportLogo: logo yang dicetak di kop, nil bila tanpa logo.
+func reportLogo(cfg ReportCfg, b Brand) ([]byte, string) {
+	switch {
+	case cfg.LogoSrc == "none":
+		return nil, ""
+	case cfg.LogoSrc == "custom" && len(cfg.logo) > 0:
+		if cfg.logoType == "image/jpeg" {
+			return cfg.logo, "JPG"
 		}
+		return cfg.logo, "PNG"
 	}
-	pdf.SetXY(textX, y0+1)
-	pdf.SetFont("Helvetica", "B", 15)
-	pdf.SetTextColor(10, 35, 83)
-	pdf.CellFormat(0, 7, tr(brand.Name), "", 2, "L", false, 0, "")
-	pdf.SetFont("Helvetica", "", 10.5)
-	pdf.SetTextColor(60, 72, 90)
-	pdf.CellFormat(0, 5.5, tr(cfg.Title), "", 2, "L", false, 0, "")
-	if brand.Tagline != "" {
-		pdf.SetFont("Helvetica", "", 8.5)
-		pdf.SetTextColor(110, 122, 140)
-		pdf.CellFormat(0, 5, tr(brand.Tagline), "", 2, "L", false, 0, "")
-	}
-	pdf.SetDrawColor(15, 61, 140)
-	pdf.SetLineWidth(0.6)
-	pdf.Line(12, 35, 198, 35)
+	return logoForPrint(b)
+}
 
-	// Identitas stasiun (dipakai juga di kotak "Informasi stasiun")
-	info := [][2]string{
-		{"Stasiun", fmt.Sprintf("%s (%s)", st.Name, st.Code)},
-		{"Lokasi", st.Location},
-		{"Koordinat", fmt.Sprintf("%.6f, %.6f", st.Latitude, st.Longitude)},
-		{"Periode", from.In(wib).Format(tl) + "  s/d  " + to.In(wib).Format(tl) + " WIB"},
-	}
+func hexRGB(h string) (int, int, int) {
+	v, _ := strconv.ParseUint(h, 16, 32)
+	return int(v >> 16 & 0xff), int(v >> 8 & 0xff), int(v & 0xff)
+}
 
-	// Kotak info stasiun di sisi kiri kop: menampilkan semua baris info.
-	pdf.SetXY(12, 39)
-	pdf.Rect(12, 39, 92, 18, "F")
-	pdf.SetXY(14, 40.5)
-	pdf.SetFont("Helvetica", "B", 8.5)
-	pdf.SetTextColor(110, 122, 140)
-	pdf.CellFormat(84, 3, tr("Informasi stasiun"), "", 1, "L", false, 0, "")
-	pdf.SetFont("Helvetica", "", 8.5)
-	pdf.SetTextColor(20, 30, 50)
-	for i, kv := range info {
-		if i >= 3 || kv[1] == "" {
-			continue
-		}
-		pdf.SetXY(14, 44.5+float64(i)*4)
-		pdf.CellFormat(84, 4, tr(kv[1]), "", 0, "L", false, 0, "")
-	}
-	pdf.SetXY(108, 39)
-	pdf.Rect(108, 39, 76, 18, "F")
-	pdf.SetXY(110, 40.5)
-	pdf.SetFont("Helvetica", "B", 8.5)
-	pdf.SetTextColor(110, 122, 140)
-	pdf.CellFormat(72, 3, tr("Periode"), "", 1, "L", false, 0, "")
-	for _, kv := range info {
-		if kv[0] == "Periode" {
-			pdf.SetXY(110, 44.5)
-			pdf.CellFormat(72, 4, tr(kv[1]), "", 1, "R", false, 0, "")
-		}
-	}
+// ---- PDF ----
 
-	// Garis pemisah antara kop (dengan kotak info) dan bagian isi
-	pdf.SetXY(12, 62)
-	pdf.SetDrawColor(222, 228, 238)
-	pdf.SetLineWidth(0.3)
-	pdf.Line(12, 62, 198, 62)
+// fitText memotong teks dengan "..." agar muat di lebar sel.
+func fitText(pdf *fpdf.Fpdf, tr func(string) string, s string, w float64) string {
+	if pdf.GetStringWidth(tr(s)) <= w {
+		return s
+	}
+	r := []rune(s)
+	for len(r) > 1 && pdf.GetStringWidth(tr(string(r)+"...")) > w {
+		r = r[:len(r)-1]
+	}
+	return string(r) + "..."
+}
 
-	// Identitas stasiun (dipakai juga di kotak "Informasi stasiun")
-	for _, kv := range info {
-		if kv[1] == "" {
-			continue
-		}
-		pdf.SetFont("Helvetica", "", 9)
-		pdf.SetTextColor(110, 122, 140)
-		pdf.CellFormat(26, 5, tr(kv[0]), "", 0, "L", false, 0, "")
-		pdf.SetFont("Helvetica", "B", 9)
-		pdf.SetTextColor(20, 30, 50)
-		pdf.CellFormat(0, 5, tr(kv[1]), "", 1, "L", false, 0, "")
+func ifStr(c bool, a string, b ...string) string {
+	if c {
+		return a
 	}
-	pdf.SetY(66)
+	if len(b) > 0 {
+		return b[0]
+	}
+	return ""
+}
 
-	// Ringkasan
-	var mn, mx, sum float64
-	n := 0
-	for _, p := range chart {
-		if p.Elevation == nil {
-			continue
-		}
-		v := *p.Elevation
-		if n == 0 || v < mn {
-			mn = v
-		}
-		if n == 0 || v > mx {
-			mx = v
-		}
-		sum += v
-		n++
+func ifInt(c bool, a, b int) int {
+	if c {
+		return a
 	}
-	pdf.Ln(3)
-	y := pdf.GetY()
-	boxes := [][2]string{{"Terendah", "-"}, {"Tertinggi", "-"}, {"Rata-rata", "-"}, {"Jumlah data", strconv.Itoa(total)}}
-	if n > 0 {
-		boxes[0][1] = fmtDec(mn, 2, cfg.Decimal) + " m"
-		boxes[1][1] = fmtDec(mx, 2, cfg.Decimal) + " m"
-		boxes[2][1] = fmtDec(sum/float64(n), 2, cfg.Decimal) + " m"
-	}
-	bw := (186.0 - 3*4) / 4
-	for i, b := range boxes {
-		x := 12 + float64(i)*(bw+4)
-		pdf.SetFillColor(240, 244, 250)
-		pdf.RoundedRect(x, y, bw, 15, 2, "1234", "F")
-		pdf.SetXY(x+4, y+2.5)
-		pdf.SetFont("Helvetica", "", 8)
-		pdf.SetTextColor(110, 122, 140)
-		pdf.CellFormat(bw-8, 4, tr(b[0]), "", 2, "L", false, 0, "")
-		pdf.SetFont("Helvetica", "B", 12)
-		pdf.SetTextColor(10, 35, 83)
-		pdf.CellFormat(bw-8, 6, tr(b[1]), "", 0, "L", false, 0, "")
-	}
-
-	// Grafik elevasi
-	y += 21
-	pdf.SetXY(12, y)
-	pdf.SetFont("Helvetica", "B", 10)
-	pdf.SetTextColor(20, 30, 50)
-	pdf.CellFormat(0, 5, tr("Grafik Elevasi Muka Air"), "", 1, "L", false, 0, "")
-	drawPDFChart(pdf, tr, chart, st.Thresholds(), 12, y+7, 186, 62, from, to, cfg.Decimal)
-
-	// Tabel
-	y += 76
-	pdf.SetXY(12, y)
-	pdf.SetFont("Helvetica", "B", 10)
-	pdf.SetTextColor(20, 30, 50)
-	title := "Tabel Data"
-	if bucket > 0 {
-		title += " (rata-rata " + bucketLabel(bucket) + ")"
-	}
-	pdf.CellFormat(0, 5, tr(title), "", 1, "L", false, 0, "")
-	if bucket > 0 {
-		pdf.SetFont("Helvetica", "", 8)
-		pdf.SetTextColor(110, 122, 140)
-		pdf.CellFormat(0, 4.5, tr(fmt.Sprintf("Data mentah berjumlah %d baris, diringkas agar laporan tetap ringkas. Unduh CSV atau Excel untuk data lengkap.", total)), "", 1, "L", false, 0, "")
-	}
-	pdf.Ln(1.5)
-
-	timeW := 40.0
-	colW := (186 - timeW) / float64(len(cols))
-	header := func() {
-		pdf.SetFillColor(15, 61, 140)
-		pdf.SetTextColor(255, 255, 255)
-		pdf.SetFont("Helvetica", "B", 8.5)
-		pdf.CellFormat(timeW, 7, tr("Waktu (WIB)"), "", 0, "L", true, 0, "")
-		for i, c := range cols {
-			ln := 0
-			if i == len(cols)-1 {
-				ln = 1
-			}
-			pdf.CellFormat(colW, 7, tr(c.Short), "", ln, "R", true, 0, "")
-		}
-		pdf.SetFont("Helvetica", "", 8.5)
-		pdf.SetTextColor(30, 40, 60)
-	}
-	header()
-	rowH := 5.6
-	if len(rows) == 0 {
-		pdf.SetTextColor(110, 122, 140)
-		pdf.CellFormat(186, 8, tr("Belum ada data pada rentang ini."), "", 1, "C", false, 0, "")
-	}
-	for i, p := range rows {
-		if pdf.GetY()+rowH > 297-16 {
-			pdf.AddPage()
-			header()
-		}
-		fill := i%2 == 1
-		pdf.SetFillColor(244, 247, 252)
-		pdf.CellFormat(timeW, rowH, " "+p.TS.In(wib).Format(tl), "", 0, "L", fill, 0, "")
-		for j, c := range cols {
-			txt := "-"
-			if v := c.Get(p); v != nil {
-				txt = fmtDec(*v, c.Dec, cfg.Decimal)
-			}
-			ln := 0
-			if j == len(cols)-1 {
-				ln = 1
-			}
-			pdf.CellFormat(colW, rowH, txt+" ", "", ln, "R", fill, 0, "")
-		}
-	}
-
-	var buf bytes.Buffer
-	if err := pdf.Output(&buf); err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	w.Header().Set("Content-Type", "application/pdf")
-	if r.URL.Query().Get("view") != "1" {
-		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`.pdf"`)
-	}
-	_, _ = w.Write(buf.Bytes())
+	return b
 }
 
 func drawPDFChart(pdf *fpdf.Fpdf, tr func(string) string, pts []store.Point, th []store.AlertThreshold,
-	x, y, w, h float64, from, to time.Time, dec string) {
+	x, y, w, h float64, from, to time.Time, dec string, accent [3]int, loc *time.Location) {
 	padL, padB := 14.0, 7.0
 	px, py, pw, ph := x+padL, y, w-padL-2, h-padB
 	pdf.SetFillColor(250, 251, 254)
@@ -498,7 +386,7 @@ func drawPDFChart(pdf *fpdf.Fpdf, tr func(string) string, pts []store.Point, th 
 		pdf.Line(xx, py, xx, py+ph)
 		pdf.SetTextColor(110, 122, 140)
 		pdf.SetXY(xx-12, py+ph+1.2)
-		pdf.CellFormat(24, 4, t.In(wib).Format(layout), "", 0, "C", false, 0, "")
+		pdf.CellFormat(24, 4, t.In(loc).Format(layout), "", 0, "C", false, 0, "")
 	}
 
 	// Batas siaga
@@ -518,7 +406,7 @@ func drawPDFChart(pdf *fpdf.Fpdf, tr func(string) string, pts []store.Point, th 
 	}
 
 	// Garis elevasi (putus bila ada celah data)
-	pdf.SetDrawColor(15, 61, 140)
+	pdf.SetDrawColor(accent[0], accent[1], accent[2])
 	pdf.SetLineWidth(0.45)
 	var lx, ly float64
 	have := false

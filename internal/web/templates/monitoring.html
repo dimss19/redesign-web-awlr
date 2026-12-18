@@ -104,22 +104,13 @@
             <p class="help">Data mentah sesuai rentang grafik, terbaru di atas. <span id="hist-total"></span></p>
           </div>
           <div class="btn-row">
-            <details class="dl-menu" id="dl-menu">
-              <summary class="btn btn-primary btn-sm">{{icon "download"}} Unduh Data {{icon "down"}}</summary>
-              <div class="dl-pop">
-                <a id="exp-pdf" href="#" download><span class="dl-ic dl-pdf">PDF</span><span><strong>Laporan PDF</strong><small>Dengan logo, grafik, dan ringkasan</small></span></a>
-                <a id="exp-pdf-view" href="#"><span class="dl-ic dl-pdf">PDF</span><span><strong>Lihat Laporan PDF</strong><small>Dibuka di tab browser, termasuk kop surat</small></span></a>
-                <a id="exp-xlsx" href="#" download><span class="dl-ic dl-xls">XLS</span><span><strong>Excel</strong><small>Data lengkap untuk diolah</small></span></a>
-                <a id="exp-csv" href="#" download><span class="dl-ic dl-csv">CSV</span><span><strong>CSV</strong><small>Teks sederhana, bisa dibuka di aplikasi apa saja</small></span></a>
-                {{if .User.IsAdmin}}<a class="dl-set" href="/pengaturan?bagian=unduhan">{{icon "sliders"}} Atur format unduhan</a>{{end}}
-              </div>
-            </details>
+            <button class="btn btn-primary btn-sm" type="button" id="dl-open">{{icon "download"}} Unduh Laporan</button>
           </div>
         </div>
         <div class="table-wrap table-scroll">
           <table class="table" id="hist-table">
             <thead><tr>
-              <th>Waktu (WIB)</th><th class="num">Elevasi (m)</th><th class="num">Jarak sensor (m)</th>
+              <th>Waktu ({{tz}})</th><th class="num">Elevasi (m)</th><th class="num">Jarak sensor (m)</th>
               <th class="num">Baterai (V)</th><th class="num">Sinyal (%)</th>
               {{if $s.IsGate}}<th class="num">Posisi pintu (%)</th>{{end}}
             </tr></thead>
@@ -217,7 +208,7 @@
           <div class="card-head"><div><h3>Riwayat Perintah</h3><p class="help">10 perintah terakhir.</p></div></div>
           <div class="table-wrap">
             <table class="table table-stack">
-              <thead><tr><th>Waktu (WIB)</th><th>Perintah</th><th>Oleh</th><th>Status</th></tr></thead>
+              <thead><tr><th>Waktu ({{tz}})</th><th>Perintah</th><th>Oleh</th><th>Status</th></tr></thead>
               <tbody id="cmd-body"></tbody>
             </table>
           </div>
@@ -339,7 +330,7 @@
           <div class="calib-history-list">
             {{range $d.Calibrations}}
             <article class="calib-history-item">
-              <div class="calib-history-head"><strong>{{.UserName}}</strong><span class="muted">{{fmtTime .CreatedAt}} WIB</span></div>
+              <div class="calib-history-head"><strong>{{.UserName}}</strong><span class="muted">{{fmtTime .CreatedAt}} {{tz}}</span></div>
               <dl class="calib-history-values">
                 <div><dt>Tinggi sensor</dt><dd>{{num .OldSensorHeight 3}} &rarr; {{num .NewSensorHeight 3}} m</dd></div>
                 <div><dt>Koreksi</dt><dd>{{offsetCM .OldOffset}} &rarr; {{offsetCM .NewOffset}}</dd></div>
@@ -356,5 +347,47 @@
     </section>
   </div>
 </div>
+<dialog class="modal dl-dialog" id="dl-dialog" aria-labelledby="dl-title">
+  <form class="modal-body form" id="dl-form" novalidate>
+    <div class="all-head">
+      <div><h2 id="dl-title">Unduh Laporan</h2><span class="help">{{$s.Name}} &middot; kop dan isi mengikuti <a href="/pengaturan?bagian=laporan">Pengaturan Laporan</a></span></div>
+      <button class="icon-btn" type="button" data-close aria-label="Tutup">{{icon "x"}}</button>
+    </div>
+    <div class="field">
+      <span class="label">Format file</span>
+      <div class="dl-formats">
+        <label class="choice choice-sm"><input type="radio" name="format" value="pdf" checked><span class="dl-ic dl-pdf">PDF</span><span><strong>Laporan PDF</strong><small>Kop, ringkasan, grafik, tabel</small></span></label>
+        <label class="choice choice-sm"><input type="radio" name="format" value="xlsx"><span class="dl-ic dl-xls">XLS</span><span><strong>Excel</strong><small>Untuk diolah lebih lanjut</small></span></label>
+        <label class="choice choice-sm"><input type="radio" name="format" value="csv"><span class="dl-ic dl-csv">CSV</span><span><strong>CSV</strong><small>Teks, bisa dibuka di mana saja</small></span></label>
+      </div>
+    </div>
+    <div class="field">
+      <span class="label">Periode</span>
+      <div class="seg dl-period" role="group" aria-label="Periode">
+        <button type="button" class="seg-btn active" data-period="grafik">Sesuai grafik</button>
+        <button type="button" class="seg-btn" data-period="harian">Harian</button>
+        <button type="button" class="seg-btn" data-period="mingguan">Mingguan</button>
+        <button type="button" class="seg-btn" data-period="bulanan">Bulanan</button>
+        <button type="button" class="seg-btn" data-period="tahunan">Tahunan</button>
+        <button type="button" class="seg-btn" data-period="rentang">Rentang</button>
+      </div>
+    </div>
+    <div class="field-row dl-inputs">
+      <label class="field" data-for="harian mingguan"><span class="label">Tanggal</span><input type="date" id="dl-date"><span class="help" data-for="mingguan">Satu minggu Senin sampai Minggu yang memuat tanggal ini.</span></label>
+      <label class="field" data-for="bulanan"><span class="label">Bulan</span><select id="dl-month"></select></label>
+      <label class="field" data-for="bulanan tahunan"><span class="label">Tahun</span><select id="dl-year"></select></label>
+      <label class="field" data-for="rentang"><span class="label">Dari tanggal</span><input type="date" id="dl-from"></label>
+      <label class="field" data-for="rentang"><span class="label">Sampai tanggal</span><input type="date" id="dl-to"></label>
+    </div>
+    <label class="field"><span class="label">Isi data</span>
+      <select id="dl-interval"><option value="">Sesuai pengaturan laporan</option><option value="raw">Semua data mentah</option><option value="15m">Rata-rata per 15 menit</option><option value="1h">Rata-rata per jam</option><option value="1d">Rata-rata per hari</option></select>
+    </label>
+    <p class="dl-summary" id="dl-summary"></p>
+    <div class="btn-row dl-actions">
+      <button class="btn btn-ghost" type="button" data-close>Batal</button>
+      <button class="btn btn-primary" type="submit">{{icon "download"}} Unduh</button>
+    </div>
+  </form>
+</dialog>
 <script type="application/json" id="page-data">{{json (dict "station" $v "code" $s.Code "isGate" $s.IsGate "sensorHeight" $s.SensorHeight "offset" $s.LevelOffset "commands" $d.Commands "tab" $d.Tab)}}</script>
 {{end}}

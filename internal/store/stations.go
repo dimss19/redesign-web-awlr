@@ -247,7 +247,7 @@ func (st *Store) Series(ctx context.Context, stationID int64, from, to time.Time
 		rows, err = st.DB.Query(ctx, `SELECT ts, distance, elevation, battery, signal, gate_position FROM telemetry
 		  WHERE station_id=$1 AND ts >= $2 AND ts <= $3 ORDER BY ts`, stationID, from, to)
 	} else {
-		rows, err = st.DB.Query(ctx, `SELECT date_bin($4::interval, ts, TIMESTAMPTZ '2000-01-01') AS b,
+		rows, err = st.DB.Query(ctx, `SELECT date_bin($4::interval, ts, $2) AS b, -- awal periode = tengah malam zona pengguna
 		  avg(distance), avg(elevation), avg(battery), avg(signal), avg(gate_position) FROM telemetry
 		  WHERE station_id=$1 AND ts >= $2 AND ts <= $3 GROUP BY b ORDER BY b`, stationID, from, to, bucket)
 	}

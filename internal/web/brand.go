@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-// Identitas operator (nama aplikasi + logo) dan format unduhan data.
+// Identitas operator (nama aplikasi + logo).
 // Disimpan di tabel config agar satu aplikasi bisa dipakai untuk banyak proyek.
 
 const (
@@ -26,12 +26,6 @@ const (
 	keyBrandLogoType = "brand_logo_type" // image/png | image/jpeg
 	keyBrandLogoMode = "brand_logo_mode" // mono | color
 	keyBrandLogoV    = "brand_logo_v"
-
-	keyExpColumns = "export_columns"
-	keyExpDecimal = "export_decimal"
-	keyExpSep     = "export_csv_sep"
-	keyExpTime    = "export_time_format"
-	keyExpTitle   = "export_title"
 
 	maxLogoBytes = 1 << 20
 )
@@ -43,6 +37,7 @@ type Brand struct {
 	LogoMode string // mono: satu warna, ikut tema; color: warna asli
 	LogoV    string
 	Custom   bool  // logo diunggah (bukan bawaan)
+	OwnLogo  bool  // logo milik operator sendiri
 	UserID   int64 // >0 bila identitas milik operator tertentu
 
 	logo     []byte
@@ -73,39 +68,10 @@ func (b Brand) FaviconURL() string {
 }
 func (b Brand) IsMono() bool { return b.LogoMode != "color" }
 
-// Kolom yang bisa dipilih untuk diunduh. Waktu dan elevasi selalu ada.
-var exportColumns = []struct{ Key, Label string }{
-	{"distance", "Jarak sensor ke muka air (m)"},
-	{"battery", "Baterai (V)"},
-	{"signal", "Sinyal (%)"},
-	{"gate", "Posisi pintu (%)"},
-}
-
-var timeFormats = map[string]struct{ Layout, Label string }{
-	"iso": {"2006-01-02 15:04:05", "2026-12-31 14:30:00"},
-	"id":  {"02/01/2006 15:04:05", "31/12/2026 14:30:00"},
-}
-
-type ExportCfg struct {
-	Columns map[string]bool
-	Decimal string // "," atau "."
-	Sep     string // ";" atau ","
-	Time    string // iso | id
-	Title   string
-}
-
-func (e ExportCfg) TimeLayout() string {
-	if f, ok := timeFormats[e.Time]; ok {
-		return f.Layout
-	}
-	return timeFormats["iso"].Layout
-}
-
 type brandCache struct {
 	mu     sync.RWMutex
 	loaded bool
 	brand  Brand
-	exp    ExportCfg
 	users  map[int64]*Brand // nil = operator tanpa identitas sendiri
 }
 
@@ -143,30 +109,8 @@ func (s *Server) loadBrand(ctx context.Context) {
 	if v := cfg[keyBrandLogoV]; v != "" {
 		b.LogoV = v
 	}
-	e := ExportCfg{Columns: map[string]bool{"distance": true, "battery": true, "signal": true, "gate": true},
-		Decimal: ",", Sep: ";", Time: "iso", Title: "Laporan Data Muka Air"}
-	if v, ok := cfg[keyExpColumns]; ok {
-		e.Columns = map[string]bool{}
-		for _, c := range strings.Split(v, ",") {
-			if c = strings.TrimSpace(c); c != "" {
-				e.Columns[c] = true
-			}
-		}
-	}
-	if v := cfg[keyExpDecimal]; v == "." || v == "," {
-		e.Decimal = v
-	}
-	if v := cfg[keyExpSep]; v == "," || v == ";" {
-		e.Sep = v
-	}
-	if _, ok := timeFormats[cfg[keyExpTime]]; ok {
-		e.Time = cfg[keyExpTime]
-	}
-	if v := strings.TrimSpace(cfg[keyExpTitle]); v != "" {
-		e.Title = v
-	}
 	s.brand.mu.Lock()
-	s.brand.brand, s.brand.exp, s.brand.loaded = b, e, true
+	s.brand.brand, s.brand.loaded = b, true
 	s.brand.users = map[int64]*Brand{}
 	s.brand.mu.Unlock()
 }
@@ -202,7 +146,7 @@ func (s *Server) brandOfUser(ctx context.Context, userID int64) Brand {
 				b.Name = r.OrgName
 			}
 			if len(r.Logo) > 0 {
-				b.logo, b.logoType, b.Custom = r.Logo, r.LogoType, true
+				b.logo, b.logoType, b.Custom, b.OwnLogo = r.Logo, r.LogoType, true, true
 				b.LogoMode = "mono"
 				if r.LogoMode == "color" {
 					b.LogoMode = "color"
@@ -239,13 +183,6 @@ func (s *Server) brandFor(r *http.Request) Brand {
 func brandParam(r *http.Request) int64 {
 	id, _ := strconv.ParseInt(r.URL.Query().Get("u"), 10, 64)
 	return id
-}
-
-func (s *Server) ExportCfg(ctx context.Context) ExportCfg {
-	s.Brand(ctx)
-	s.brand.mu.RLock()
-	defer s.brand.mu.RUnlock()
-	return s.brand.exp
 }
 
 // brandLogo melayani logo (tanpa login, dipakai juga di halaman masuk).
@@ -369,50 +306,58 @@ func readLogo(r *http.Request, field string) (data []byte, ct string, msg string
 
 // ---- Simpan dari halaman Pengaturan ----
 
+// settingsBrand: Administrator mengubah identitas bawaan; operator mengubah identitasnya sendiri.
 func (s *Server) settingsBrand(w http.ResponseWriter, r *http.Request) {
+	const back = "/pengaturan?bagian=identitas"
 	r.Body = http.MaxBytesReader(w, r.Body, maxLogoBytes+64<<10)
 	if err := r.ParseMultipartForm(maxLogoBytes + 32<<10); err != nil {
-		redirectFlashErr(w, r, "/pengaturan?bagian=identitas", "Ukuran logo maksimal 1 MB.")
+		redirectFlashErr(w, r, back, "Ukuran logo maksimal 1 MB.")
 		return
 	}
+	u := currentUser(r)
 	name := strings.TrimSpace(r.PostFormValue("brand_name"))
-	if name == "" || len(name) > 60 {
-		redirectFlashErr(w, r, "/pengaturan?bagian=identitas", "Nama aplikasi wajib diisi, maksimal 60 karakter.")
+	if (u.IsAdmin() && name == "") || len(name) > 60 {
+		redirectFlashErr(w, r, back, "Nama wajib diisi, maksimal 60 karakter.")
+		return
+	}
+	mode := "mono"
+	if r.PostFormValue("brand_logo_mode") == "color" {
+		mode = "color"
+	}
+	logo, ct, msg := readLogo(r, "brand_logo")
+	if msg != "" {
+		redirectFlashErr(w, r, back, msg)
+		return
+	}
+	reset := r.PostFormValue("brand_logo_reset") == "1"
+	detail := map[string]any{"nama": name, "logo": "tetap"}
+	switch {
+	case reset:
+		detail["logo"] = "kembali ke bawaan"
+	case logo != nil:
+		detail["logo"] = "diganti"
+	}
+	if !u.IsAdmin() {
+		if err := s.Store.SetUserBrand(r.Context(), u.ID, name, mode, logo, ct, reset); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		s.forgetUserBrand(u.ID)
+		detail["pemilik"] = "operator"
+		s.audit(r, "ubah_identitas", "user", u.Username, detail)
+		redirectFlash(w, r, back, "Identitas Anda tersimpan. Logo dan nama baru langsung dipakai di header dan laporan.")
 		return
 	}
 	tag := strings.TrimSpace(r.PostFormValue("brand_tagline"))
 	if len(tag) > 80 {
 		tag = tag[:80]
 	}
-	mode := "mono"
-	if r.PostFormValue("brand_logo_mode") == "color" {
-		mode = "color"
-	}
 	kv := map[string]string{keyBrandName: name, keyBrandTagline: tag, keyBrandLogoMode: mode,
 		keyBrandLogoV: time.Now().Format("060102150405")}
-	detail := map[string]any{"nama": name, "logo": "tetap"}
-	if r.PostFormValue("brand_logo_reset") == "1" {
+	if reset {
 		kv[keyBrandLogo], kv[keyBrandLogoType], kv[keyBrandLogoMode] = "", "", "mono"
-		detail["logo"] = "kembali ke bawaan"
-	} else if f, hdr, err := r.FormFile("brand_logo"); err == nil {
-		defer f.Close()
-		buf := new(bytes.Buffer)
-		if _, err := buf.ReadFrom(f); err != nil || buf.Len() == 0 || hdr.Size > maxLogoBytes {
-			redirectFlashErr(w, r, "/pengaturan?bagian=identitas", "Logo gagal dibaca. Gunakan file PNG atau JPG maksimal 1 MB.")
-			return
-		}
-		ct := http.DetectContentType(buf.Bytes())
-		if ct != "image/png" && ct != "image/jpeg" {
-			redirectFlashErr(w, r, "/pengaturan?bagian=identitas", "Format logo harus PNG atau JPG. PNG dengan latar transparan paling bagus.")
-			return
-		}
-		if _, _, err := image.DecodeConfig(bytes.NewReader(buf.Bytes())); err != nil {
-			redirectFlashErr(w, r, "/pengaturan?bagian=identitas", "File logo rusak atau tidak bisa dibuka.")
-			return
-		}
-		kv[keyBrandLogo] = base64.StdEncoding.EncodeToString(buf.Bytes())
-		kv[keyBrandLogoType] = ct
-		detail["logo"] = "diganti"
+	} else if logo != nil {
+		kv[keyBrandLogo], kv[keyBrandLogoType] = base64.StdEncoding.EncodeToString(logo), ct
 	}
 	if err := s.Store.SetConfig(r.Context(), kv); err != nil {
 		s.serverError(w, r, err)
@@ -420,42 +365,5 @@ func (s *Server) settingsBrand(w http.ResponseWriter, r *http.Request) {
 	}
 	s.loadBrand(r.Context())
 	s.audit(r, "ubah_identitas", "config", "", detail)
-	redirectFlash(w, r, "/pengaturan?bagian=identitas", "Identitas tersimpan. Logo dan nama baru langsung dipakai di semua halaman dan laporan.")
-}
-
-func (s *Server) settingsExport(w http.ResponseWriter, r *http.Request) {
-	cols := []string{}
-	for _, c := range exportColumns {
-		if r.PostFormValue("col_"+c.Key) == "1" {
-			cols = append(cols, c.Key)
-		}
-	}
-	dec := r.PostFormValue("decimal")
-	if dec != "." {
-		dec = ","
-	}
-	sep := r.PostFormValue("csv_sep")
-	if sep != "," {
-		sep = ";"
-	}
-	if dec == "," && sep == "," {
-		redirectFlashErr(w, r, "/pengaturan?bagian=unduhan", "Desimal koma tidak bisa dipakai bersama pemisah kolom koma. Pilih titik koma sebagai pemisah.")
-		return
-	}
-	tf := r.PostFormValue("time_format")
-	if _, ok := timeFormats[tf]; !ok {
-		tf = "iso"
-	}
-	title := strings.TrimSpace(r.PostFormValue("title"))
-	if len(title) > 100 {
-		title = title[:100]
-	}
-	kv := map[string]string{keyExpColumns: strings.Join(cols, ","), keyExpDecimal: dec, keyExpSep: sep, keyExpTime: tf, keyExpTitle: title}
-	if err := s.Store.SetConfig(r.Context(), kv); err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	s.loadBrand(r.Context())
-	s.audit(r, "ubah_format_unduhan", "config", "", map[string]any{"kolom": strings.Join(cols, ","), "desimal": dec, "pemisah": sep, "format_waktu": tf})
-	redirectFlash(w, r, "/pengaturan?bagian=unduhan", "Format unduhan tersimpan.")
+	redirectFlash(w, r, back, "Identitas tersimpan. Logo dan nama baru langsung dipakai di semua halaman dan laporan.")
 }

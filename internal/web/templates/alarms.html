@@ -37,7 +37,7 @@
     <div class="card-head"><div><h3>Riwayat Alarm</h3><p class="help">Alarm yang sudah selesai, terbaru di atas. Total {{$d.Total}} catatan.</p></div></div>
     <div class="table-wrap">
       <table class="table table-stack">
-        <thead><tr><th>Mulai (WIB)</th><th>Selesai (WIB)</th><th>Stasiun</th><th>Tingkat</th><th>Keterangan</th></tr></thead>
+        <thead><tr><th>Mulai ({{tz}})</th><th>Selesai ({{tz}})</th><th>Stasiun</th><th>Tingkat</th><th>Keterangan</th></tr></thead>
         <tbody>
           {{range $d.History}}
           <tr><td>{{fmtTime .TriggeredAt}}</td><td>{{fmtTimeP .ClearedAt}}</td>

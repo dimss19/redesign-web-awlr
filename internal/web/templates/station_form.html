@@ -2,7 +2,7 @@
 {{$f := .Data}}{{$s := $f.S}}{{$e := $f.Errors}}
 <div class="page">
   <a class="back" href="/stasiun">{{icon "left"}} Kembali ke daftar stasiun</a>
-  <form method="post" class="form form-wide form-split" id="station-form" novalidate>
+  <form method="post" class="form form-wide form-split" id="station-form" novalidate data-unsaved>
     <input type="hidden" name="_csrf" value="{{.CSRF}}">
    <div class="split-col">
     <section class="card">

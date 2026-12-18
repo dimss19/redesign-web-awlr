@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/static/vendor/uPlot.min.css?v={{.AssetV}}">
 <link rel="stylesheet" href="/static/css/app.css?v={{.AssetV}}">
 <script src="/static/js/theme.js?v={{.AssetV}}"></script>
+<script src="/static/js/forms.js?v={{.AssetV}}" defer></script>
 {{end}}
 
 {{define "bare"}}<!doctype html>
@@ -20,7 +21,7 @@
 {{define "layout"}}<!doctype html>
 <html lang="id">
 <head>{{template "head" .}}</head>
-<body data-csrf="{{.CSRF}}" data-role="{{.User.Role}}">
+<body data-csrf="{{.CSRF}}" data-role="{{.User.Role}}" data-tz="{{tzIANA}}" data-tzcode="{{tz}}" data-tzoff="{{tzOff}}">
 <header class="topbar">
   <div class="topbar-inner">
     <a class="brand" href="/" aria-label="Beranda {{.Brand.Name}}">
@@ -38,7 +39,7 @@
     {{end}}
     <div class="topbar-right">
       <button class="theme-btn" type="button" data-theme-toggle title="Ganti mode terang / gelap" aria-label="Ganti mode terang atau gelap"><span class="i-moon">{{icon "moon"}}</span><span class="i-sun">{{icon "sun"}}</span></button>
-      <span class="clock" id="clock" title="Waktu ditampilkan dalam WIB (UTC+7)">--.--.-- WIB</span>
+      <span class="clock" id="clock" title="Waktu ditampilkan dalam {{tz}}">--.--.-- {{tz}}</span>
       <details class="user-menu" id="user-menu">
         <summary class="avatar" title="{{.User.Name}}" aria-label="Menu akun">{{initial .User.Name}}</summary>
         <div class="user-pop">
@@ -49,6 +50,8 @@
           <a href="/pengaturan" class="{{if eq .Active "pengaturan"}}active{{end}}">{{icon "sliders"}}Pengaturan</a>
           <a href="/log-aktivitas" class="{{if eq .Active "log"}}active{{end}}">{{icon "file"}}Log Aktivitas</a>
           <div class="user-pop-sep"></div>
+          {{else}}
+          <a href="/pengaturan" class="{{if eq .Active "pengaturan"}}active{{end}}">{{icon "sliders"}}Pengaturan Laporan</a>
           {{end}}
           <a href="/akun" class="{{if eq .Active "akun"}}active{{end}}">{{icon "user"}}Akun Saya</a>
           <form method="post" action="/logout">
@@ -95,7 +98,6 @@
 
 {{define "statusBadge"}}{{if .Online}}<span class="badge badge-online" data-status>Online</span>{{else}}<span class="badge badge-offline" data-status>Offline</span>{{end}}{{end}}
 
-{{define "alertBadge"}}{{if .Thresholds}}<span class="badge badge-{{if .Alert}}{{.Alert}}{{else}}normal{{end}}" data-alert>{{.AlertLabel}}</span>{{end}}{{end}}
 
 {{define "pager"}}{{if gt .Pages 1}}
 <nav class="pager" aria-label="Halaman">

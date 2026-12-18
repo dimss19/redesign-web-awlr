@@ -40,9 +40,14 @@ func (st *Store) UpdateCommandStatus(ctx context.Context, id string, status stri
 // SupersedeCommands menandai perintah gerak yang masih berjalan sebagai dihentikan
 // (dipanggil saat PLC menerima STOP atau pergantian mode).
 func (st *Store) SupersedeCommands(ctx context.Context, stationID int64, exceptID string) ([]Command, error) {
-	rows, err := st.DB.Query(ctx, `UPDATE commands SET status='STOPPED', updated_at=now()
+	return st.updateCommands(ctx, `UPDATE commands SET status='STOPPED', updated_at=now()
 	  WHERE station_id=$1 AND id<>$2 AND status IN ('SENT','ACCEPTED') AND command IN ('OPEN','CLOSE','SET_POSITION')
 	  RETURNING id, station_id, command, value, seq, status, result_code, created_at, updated_at`, stationID, exceptID)
+}
+
+// updateCommands menjalankan UPDATE ... RETURNING dan mengembalikan perintah yang berubah.
+func (st *Store) updateCommands(ctx context.Context, sql string, args ...any) ([]Command, error) {
+	rows, err := st.DB.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -71,22 +76,9 @@ func (st *Store) CommandIDBySeq(ctx context.Context, stationID int64, seq int) (
 
 // TimeoutCommands menandai perintah SENT yang belum dibalas dalam batas waktu.
 func (st *Store) TimeoutCommands(ctx context.Context, older time.Duration) ([]Command, error) {
-	rows, err := st.DB.Query(ctx, `UPDATE commands SET status='TIMEOUT', updated_at=now()
+	return st.updateCommands(ctx, `UPDATE commands SET status='TIMEOUT', updated_at=now()
 	  WHERE status='SENT' AND created_at < now() - $1::interval
 	  RETURNING id, station_id, command, value, seq, status, result_code, created_at, updated_at`, older)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []Command
-	for rows.Next() {
-		var c Command
-		if err := rows.Scan(&c.ID, &c.StationID, &c.Command, &c.Value, &c.Seq, &c.Status, &c.ResultCode, &c.CreatedAt, &c.UpdatedAt); err != nil {
-			return nil, err
-		}
-		out = append(out, c)
-	}
-	return out, rows.Err()
 }
 
 func (st *Store) ListCommands(ctx context.Context, stationID int64, limit int) ([]Command, error) {

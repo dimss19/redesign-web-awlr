@@ -8,12 +8,12 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const userCols = `id, username, name, role, is_active, password_hash, failed_logins, locked_until, last_login, created_at`
+const userCols = `id, username, name, role, is_active, password_hash, failed_logins, locked_until, last_login, created_at, timezone`
 
 func scanUser(row pgx.Row) (*User, error) {
 	var u User
 	err := row.Scan(&u.ID, &u.Username, &u.Name, &u.Role, &u.IsActive, &u.PasswordHash,
-		&u.FailedLogins, &u.LockedUntil, &u.LastLogin, &u.CreatedAt)
+		&u.FailedLogins, &u.LockedUntil, &u.LastLogin, &u.CreatedAt, &u.Timezone)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -45,12 +45,6 @@ func (st *Store) ListUsers(ctx context.Context) ([]*User, error) {
 	return out, rows.Err()
 }
 
-func (st *Store) CountUsers(ctx context.Context) (int, error) {
-	var n int
-	err := st.DB.QueryRow(ctx, `SELECT count(*) FROM users`).Scan(&n)
-	return n, err
-}
-
 func (st *Store) CountActiveAdmins(ctx context.Context) (int, error) {
 	var n int
 	err := st.DB.QueryRow(ctx, `SELECT count(*) FROM users WHERE role='admin' AND is_active`).Scan(&n)
@@ -58,13 +52,13 @@ func (st *Store) CountActiveAdmins(ctx context.Context) (int, error) {
 }
 
 func (st *Store) CreateUser(ctx context.Context, u *User) error {
-	return st.DB.QueryRow(ctx, `INSERT INTO users (username, name, password_hash, role, is_active)
-	  VALUES ($1,$2,$3,$4,$5) RETURNING id, created_at`, u.Username, u.Name, u.PasswordHash, u.Role, u.IsActive).
+	return st.DB.QueryRow(ctx, `INSERT INTO users (username, name, password_hash, role, is_active, timezone)
+	  VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, created_at`, u.Username, u.Name, u.PasswordHash, u.Role, u.IsActive, u.Timezone).
 		Scan(&u.ID, &u.CreatedAt)
 }
 
 func (st *Store) UpdateUser(ctx context.Context, u *User) error {
-	_, err := st.DB.Exec(ctx, `UPDATE users SET name=$2, role=$3, is_active=$4 WHERE id=$1`, u.ID, u.Name, u.Role, u.IsActive)
+	_, err := st.DB.Exec(ctx, `UPDATE users SET name=$2, role=$3, is_active=$4, timezone=$5 WHERE id=$1`, u.ID, u.Name, u.Role, u.IsActive, u.Timezone)
 	return err
 }
 
@@ -99,11 +93,11 @@ func (st *Store) SessionUser(ctx context.Context, tokenHash string) (*User, stri
 	var csrf string
 	var u User
 	err := st.DB.QueryRow(ctx, `SELECT s.csrf_token, u.id, u.username, u.name, u.role, u.is_active, u.password_hash,
-	  u.failed_logins, u.locked_until, u.last_login, u.created_at
+	  u.failed_logins, u.locked_until, u.last_login, u.created_at, u.timezone
 	  FROM sessions s JOIN users u ON u.id = s.user_id
 	  WHERE s.token_hash=$1 AND s.expires_at > now() AND u.is_active`, tokenHash).
 		Scan(&csrf, &u.ID, &u.Username, &u.Name, &u.Role, &u.IsActive, &u.PasswordHash,
-			&u.FailedLogins, &u.LockedUntil, &u.LastLogin, &u.CreatedAt)
+			&u.FailedLogins, &u.LockedUntil, &u.LastLogin, &u.CreatedAt, &u.Timezone)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, "", ErrNotFound
 	}
@@ -210,5 +204,40 @@ func (st *Store) SetUserBrand(ctx context.Context, userID int64, org, mode strin
 	    logo = CASE WHEN $6 THEN NULL WHEN EXCLUDED.logo IS NOT NULL THEN EXCLUDED.logo ELSE user_brand.logo END,
 	    logo_type = CASE WHEN $6 THEN '' WHEN EXCLUDED.logo IS NOT NULL THEN EXCLUDED.logo_type ELSE user_brand.logo_type END`,
 		userID, org, mode, logo, logoType, clearLogo)
+	return err
+}
+
+// ReportRow adalah format laporan tersimpan (data JSON + logo laporan opsional).
+type ReportRow struct {
+	Data      []byte
+	Logo      []byte
+	LogoType  string
+	UpdatedAt time.Time
+}
+
+// GetReport mengembalikan ErrNotFound bila pemilik belum punya format sendiri.
+func (st *Store) GetReport(ctx context.Context, ownerID int64) (*ReportRow, error) {
+	r := &ReportRow{}
+	err := st.DB.QueryRow(ctx, `SELECT data, logo, logo_type, updated_at FROM report_settings WHERE owner_id=$1`, ownerID).
+		Scan(&r.Data, &r.Logo, &r.LogoType, &r.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return r, err
+}
+
+// SetReport menyimpan format laporan. logo nil berarti logo tidak diubah; clearLogo menghapusnya.
+func (st *Store) SetReport(ctx context.Context, ownerID int64, data, logo []byte, logoType string, clearLogo bool) error {
+	_, err := st.DB.Exec(ctx, `INSERT INTO report_settings (owner_id, data, logo, logo_type, updated_at)
+	  VALUES ($1,$2,$3,$4,now())
+	  ON CONFLICT (owner_id) DO UPDATE SET data=EXCLUDED.data, updated_at=now(),
+	    logo = CASE WHEN $5 THEN NULL WHEN EXCLUDED.logo IS NOT NULL THEN EXCLUDED.logo ELSE report_settings.logo END,
+	    logo_type = CASE WHEN $5 THEN '' WHEN EXCLUDED.logo IS NOT NULL THEN EXCLUDED.logo_type ELSE report_settings.logo_type END`,
+		ownerID, data, logo, logoType, clearLogo)
+	return err
+}
+
+func (st *Store) DeleteReport(ctx context.Context, ownerID int64) error {
+	_, err := st.DB.Exec(ctx, `DELETE FROM report_settings WHERE owner_id=$1`, ownerID)
 	return err
 }

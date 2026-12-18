@@ -7,7 +7,7 @@
   <section class="card">
     <div class="table-wrap">
       <table class="table table-stack">
-        <thead><tr><th>Nama</th><th>Nama pengguna</th><th>Peran</th><th>Stasiun</th><th>Status</th><th>Terakhir masuk (WIB)</th><th></th></tr></thead>
+        <thead><tr><th>Nama</th><th>Nama pengguna</th><th>Peran</th><th>Stasiun</th><th>Status</th><th>Terakhir masuk ({{tz}})</th><th></th></tr></thead>
         <tbody>
           {{$counts := .Data.Counts}}{{range .Data.Users}}
           <tr class="{{if not .IsActive}}row-muted{{end}}">

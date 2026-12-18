@@ -2,7 +2,7 @@
 {{$f := .Data}}{{$u := $f.U}}{{$e := $f.Errors}}
 <div class="page">
   <a class="back" href="/pengguna">{{icon "left"}} Kembali ke daftar pengguna</a>
-  <form method="post" class="form form-wide form-split" enctype="multipart/form-data" novalidate>
+  <form method="post" class="form form-wide form-split" novalidate data-unsaved>
     <input type="hidden" name="_csrf" value="{{.CSRF}}">
    <div class="split-col">
     <section class="card">
@@ -42,6 +42,11 @@
       <input name="password" type="password" autocomplete="new-password" {{if $f.IsNew}}required{{end}} minlength="8">
       {{with index $e "password"}}<span class="help err">{{.}}</span>{{else}}<span class="help">{{if $f.IsNew}}Minimal 8 karakter. Sampaikan ke pengguna secara langsung.{{else}}Kosongkan bila tidak ingin mengganti. Bila diisi, pengguna dikeluarkan dari semua perangkat.{{end}}</span>{{end}}
     </label>
+    <label class="field">
+      <span class="label">Zona waktu</span>
+      <select name="timezone">{{range $f.Zones}}<option value="{{.Code}}" {{if eq $u.Timezone .Code}}selected{{end}}>{{.Label}}</option>{{end}}</select>
+      <span class="help">Semua jam di layar, grafik, dan laporan pengguna ini ditampilkan dalam zona ini.</span>
+    </label>
     {{if and (not $f.IsNew) (not $f.IsSelf)}}
     <label class="switch"><input type="checkbox" name="is_active" value="1" {{if $u.IsActive}}checked{{end}}><span class="slider"></span>
       <span class="switch-label">Akun aktif<small class="help">Akun nonaktif tidak bisa masuk. Riwayat aktivitasnya tetap tersimpan.</small></span></label>
@@ -63,32 +68,6 @@
       <span class="help">Belum ada stasiun. Tambahkan stasiun terlebih dahulu.</span>
       {{end}}
     </div>
-    </section>
-    <section class="card">
-    <div class="card-head"><div><h3>Logo &amp; nama instansi</h3><p class="help">Saat operator ini masuk, logo dan nama ini tampil di header, tab browser, dan laporan PDF. Kosongkan untuk memakai identitas bawaan.</p></div></div>
-      <div class="brand-preview" id="brand-preview" data-mode="{{$f.Brand.LogoMode}}">
-        <div class="bp-light"><span class="bp-logo" style="--logo:url('{{$f.Brand.LogoURL}}')"></span><span>Mode terang</span></div>
-        <div class="bp-dark"><span class="bp-logo" style="--logo:url('{{$f.Brand.LogoURL}}')"></span><span>Mode gelap</span></div>
-      </div>
-      <div class="field-row">
-        <label class="field {{if index $e "org_name"}}has-error{{end}}">
-          <span class="label">Nama instansi</span>
-          <input name="org_name" value="{{$f.OrgName}}" maxlength="60" placeholder="{{$f.DefaultName}}">
-          {{with index $e "org_name"}}<span class="help err">{{.}}</span>{{else}}<span class="help">Pengganti nama aplikasi di header, contoh: BBWS Brantas. Kosongkan untuk "{{$f.DefaultName}}".</span>{{end}}
-        </label>
-        <label class="field {{if index $e "brand_logo"}}has-error{{end}}">
-          <span class="label">File logo</span>
-          <input type="file" name="brand_logo" id="brand-logo" accept="image/png,image/jpeg">
-          {{with index $e "brand_logo"}}<span class="help err">{{.}}</span>{{else}}<span class="help">PNG atau JPG, maksimal 1 MB.{{if $f.HasLogo}} Kosongkan bila logo tidak diganti.{{end}}</span>{{end}}
-        </label>
-      </div>
-      <div class="radio-cards">
-        <label class="radio-card"><input type="radio" name="brand_logo_mode" value="mono" {{if $f.Brand.IsMono}}checked{{end}}>
-          <span><strong>Satu warna, ikut tema</strong><small>Logo garis/siluet: biru tua di mode terang, putih di mode gelap.</small></span></label>
-        <label class="radio-card"><input type="radio" name="brand_logo_mode" value="color" {{if not $f.Brand.IsMono}}checked{{end}}>
-          <span><strong>Warna asli</strong><small>Logo berwarna ditampilkan apa adanya.</small></span></label>
-      </div>
-      {{if $f.HasLogo}}<label class="check"><input type="checkbox" name="brand_logo_reset" value="1"><span>Hapus logo operator ini (kembali ke logo bawaan)</span></label>{{end}}
     </section>
    </div>
     <div class="form-actions">

@@ -2,35 +2,40 @@
 {{$d := .Data}}{{$e := $d.Errors}}
 <div class="page settings-page">
   <nav class="settings-nav" aria-label="Bagian pengaturan">
-    <a class="snav {{if eq $d.Section "identitas"}}active{{end}}" href="/pengaturan?bagian=identitas">{{icon "user"}}<span><strong>Identitas</strong><small>Nama dan logo aplikasi</small></span></a>
-    <a class="snav {{if eq $d.Section "unduhan"}}active{{end}}" href="/pengaturan?bagian=unduhan">{{icon "download"}}<span><strong>Unduhan</strong><small>Format CSV, Excel, PDF</small></span></a>
-    <a class="snav {{if eq $d.Section "koneksi"}}active{{end}}" href="/pengaturan?bagian=koneksi">{{icon "signal"}}<span><strong>Koneksi MQTT</strong><small>Broker dan batas offline</small></span></a>
-    <a class="snav {{if eq $d.Section "perangkat"}}active{{end}}" href="/pengaturan?bagian=perangkat">{{icon "file"}}<span><strong>Format Perangkat</strong><small>Panduan payload JSON</small></span></a>
+    <a class="snav {{if eq $d.Section "identitas"}}active{{end}}" href="/pengaturan?bagian=identitas">{{icon "user"}}<span><strong>Identitas</strong><small>{{if $d.IsAdmin}}Nama dan logo aplikasi{{else}}Logo dan nama instansi Anda{{end}}</small></span></a>
+    <a class="snav {{if eq $d.Section "laporan"}}active{{end}}" href="/pengaturan?bagian=laporan">{{icon "download"}}<span><strong>Laporan &amp; Unduhan</strong><small>Kop, isi, dan format file</small></span></a>
+    {{if $d.IsAdmin}}<a class="snav {{if eq $d.Section "koneksi"}}active{{end}}" href="/pengaturan?bagian=koneksi">{{icon "signal"}}<span><strong>Koneksi MQTT</strong><small>Broker dan batas offline</small></span></a>
+    <a class="snav {{if eq $d.Section "perangkat"}}active{{end}}" href="/pengaturan?bagian=perangkat">{{icon "file"}}<span><strong>Format Perangkat</strong><small>Panduan payload JSON</small></span></a>{{end}}
   </nav>
   <div class="settings-body">
   {{if eq $d.Section "identitas"}}
  {{/* satu bagian tampil sesuai tab aktif */}}
-  <form method="post" action="/pengaturan/identitas" enctype="multipart/form-data" class="form card" id="identitas">
+  <form method="post" action="/pengaturan/identitas" enctype="multipart/form-data" class="form card" id="identitas" data-unsaved>
     <input type="hidden" name="_csrf" value="{{.CSRF}}">
-    <div class="card-head"><div><h3>Identitas Bawaan</h3><p class="help">Dipakai di halaman masuk, oleh Administrator, dan oleh operator yang belum punya logo sendiri. Logo tiap operator diatur di <a href="/pengguna">Pengguna</a>, buka Ubah pada operator tersebut.</p></div></div>
+    <div class="card-head"><div>{{if $d.IsAdmin}}<h3>Identitas Bawaan</h3><p class="help">Dipakai di halaman masuk, oleh Administrator, dan oleh operator yang belum mengatur logo sendiri. Operator bisa mengganti logo dan nama instansinya sendiri dari menu Pengaturan.</p>{{else}}<h3>Identitas Anda</h3><p class="help">Logo dan nama instansi yang tampil di header, tab browser, dan laporan saat Anda masuk. Kosongkan untuk memakai identitas bawaan.</p>{{end}}</div></div>
     <div class="brand-preview" id="brand-preview" data-mode="{{.Brand.LogoMode}}">
       <div class="bp-light"><span class="bp-logo" style="--logo:url('{{.Brand.LogoURL}}')"></span><span class="bp-text"><strong>{{.Brand.Name}}</strong><small>Mode terang</small></span></div>
       <div class="bp-dark"><span class="bp-logo" style="--logo:url('{{.Brand.LogoURL}}')"></span><span class="bp-text"><strong>{{.Brand.Name}}</strong><small>Mode gelap</small></span></div>
     </div>
     <div class="field-row">
-      <label class="field">
+      {{if $d.IsAdmin}}<label class="field">
         <span class="label">Nama aplikasi</span>
         <input name="brand_name" value="{{.Brand.Name}}" maxlength="60" required>
         <span class="help">Kata pertama tebal, sisanya berwarna biru. Contoh: AWLR Terraflow.</span>
       </label>
-      <label class="field">
+      {{else}}<label class="field">
+        <span class="label">Nama instansi</span>
+        <input name="brand_name" value="{{$d.OwnName}}" maxlength="60" placeholder="contoh: BBWS Brantas">
+        <span class="help">Pengganti nama aplikasi di header. Kosongkan untuk memakai nama bawaan.</span>
+      </label>{{end}}
+      {{if $d.IsAdmin}}<label class="field">
         <span class="label">Keterangan kecil</span>
         <input name="brand_tagline" value="{{.Brand.Tagline}}" maxlength="80" placeholder="Pemantauan muka air">
         <span class="help">Tampil di bawah nama. Boleh dikosongkan.</span>
-      </label>
+      </label>{{end}}
     </div>
     <label class="field">
-      <span class="label">Logo operator</span>
+      <span class="label">File logo</span>
       <input type="file" name="brand_logo" id="brand-logo" accept="image/png,image/jpeg">
       <span class="help">PNG atau JPG, maksimal 1 MB. PNG dengan latar transparan paling bagus.{{if .Brand.Custom}} Kosongkan bila logo tidak diganti.{{end}}</span>
     </label>
@@ -43,49 +48,103 @@
           <span><strong>Warna asli</strong><small>Logo berwarna ditampilkan apa adanya.</small></span></label>
       </div>
     </div>
-    {{if .Brand.Custom}}<label class="check"><input type="checkbox" name="brand_logo_reset" value="1"><span>Kembalikan ke logo bawaan</span></label>{{end}}
+    {{if or (and $d.IsAdmin .Brand.Custom) .Brand.OwnLogo}}<label class="check"><input type="checkbox" name="brand_logo_reset" value="1"><span>Kembalikan ke logo bawaan</span></label>{{end}}
     <div class="form-actions"><button class="btn btn-primary" type="submit">{{icon "check"}} Simpan Identitas</button></div>
   </form>
 
-  {{else if eq $d.Section "unduhan"}}
-   <form method="post" action="/pengaturan/unduhan" class="form card" id="unduhan">
+  {{else if eq $d.Section "laporan"}}
+  {{$c := $d.Report}}
+  <form method="post" action="/pengaturan/laporan" enctype="multipart/form-data" class="form report-form" id="laporan" data-unsaved>
     <input type="hidden" name="_csrf" value="{{.CSRF}}">
-    <div class="card-head"><div><h3>Format Unduhan Data</h3><p class="help">Berlaku untuk unduhan CSV, Excel, dan PDF di halaman Monitoring.</p></div></div>
-    <label class="field">
-      <span class="label">Judul laporan</span>
-      <input name="title" value="{{$d.Export.Title}}" maxlength="100" placeholder="Laporan Data Muka Air">
-      <span class="help">Tampil di bagian atas PDF dan Excel, di bawah nama operator.</span>
-    </label>
-    <div class="field">
-      <span class="label">Kolom yang disertakan</span>
-      <div class="station-picks">
-        <label class="check-card is-locked"><input type="checkbox" checked disabled><span><strong>Waktu &amp; Elevasi</strong><small class="mono">selalu ada</small></span></label>
-        {{range $d.Columns}}<label class="check-card"><input type="checkbox" name="col_{{.Key}}" value="1" {{if index $d.Export.Columns .Key}}checked{{end}}><span><strong>{{.Label}}</strong>{{if eq .Key "gate"}}<small>hanya stasiun pintu</small>{{end}}</span></label>
-        {{end}}
+    <div class="card">
+      <div class="card-head"><div><h3>Kop Laporan</h3><p class="help">{{if $d.IsAdmin}}Format bawaan untuk semua pengguna. Operator boleh membuat format sendiri.{{else if $c.Own}}Anda memakai format laporan sendiri.{{else}}Anda memakai format bawaan dari administrator. Ubah lalu simpan untuk membuat format sendiri.{{end}}</p></div></div>
+      <div class="field">
+        <span class="label">Gaya kop</span>
+        <div class="choice-row">
+          <label class="choice"><input type="radio" name="kop_style" value="resmi" {{if eq $c.KopStyle "resmi"}}checked{{end}}><span class="kop-mock kop-resmi"><i></i><b></b><b class="s"></b><hr></span><span><strong>Resmi</strong><small>Teks di tengah, garis ganda seperti kop surat dinas</small></span></label>
+          <label class="choice"><input type="radio" name="kop_style" value="modern" {{if eq $c.KopStyle "modern"}}checked{{end}}><span class="kop-mock kop-modern"><i></i><b></b><b class="s"></b><hr></span><span><strong>Modern</strong><small>Teks rata kiri, garis warna aksen</small></span></label>
+        </div>
+      </div>
+      <div class="field">
+        <span class="label">Logo di kop</span>
+        <div class="choice-row">
+          <label class="choice choice-sm"><input type="radio" name="logo_src" value="app" {{if eq $c.LogoSrc "app"}}checked{{end}}><span><strong>Logo aplikasi</strong><small>Sama dengan logo di pojok kiri atas</small></span></label>
+          <label class="choice choice-sm"><input type="radio" name="logo_src" value="custom" {{if eq $c.LogoSrc "custom"}}checked{{end}}><span><strong>Logo khusus laporan</strong><small>{{if $c.HasLogo}}Sudah ada logo tersimpan{{else}}Unggah di bawah{{end}}</small></span></label>
+          <label class="choice choice-sm"><input type="radio" name="logo_src" value="none" {{if eq $c.LogoSrc "none"}}checked{{end}}><span><strong>Tanpa logo</strong><small>Kop hanya berisi teks</small></span></label>
+        </div>
+        <input type="file" name="report_logo" accept="image/png,image/jpeg" aria-label="File logo laporan">
+        <span class="help">PNG atau JPG, maksimal 1 MB. Logo khusus dicetak dengan warna asli.</span>
+      </div>
+      <div class="field-row">
+        <label class="field"><span class="label">Nama instansi</span><input name="org1" value="{{$c.Org1}}" maxlength="160" placeholder="contoh: Balai Besar Wilayah Sungai Brantas"><span class="help">Baris paling besar di kop. Kosong = nama aplikasi.</span></label>
+        <label class="field"><span class="label">Unit / bagian</span><input name="org2" value="{{$c.Org2}}" maxlength="160" placeholder="contoh: Seksi Operasi dan Pemeliharaan"></label>
+      </div>
+      <div class="field-row">
+        <label class="field"><span class="label">Alamat</span><input name="address" value="{{$c.Address}}" maxlength="160" placeholder="contoh: Jl. Raya Siman No. 1, Kediri"></label>
+        <label class="field"><span class="label">Kontak</span><input name="contact" value="{{$c.Contact}}" maxlength="160" placeholder="contoh: Telp. (0354) 123456 | email@instansi.go.id"></label>
       </div>
     </div>
-    <div class="field-row">
-      <label class="field">
-        <span class="label">Tanda desimal</span>
-        <select name="decimal"><option value="," {{if eq $d.Export.Decimal ","}}selected{{end}}>Koma (2,45)</option><option value="." {{if eq $d.Export.Decimal "."}}selected{{end}}>Titik (2.45)</option></select>
-        <span class="help">Excel berbahasa Indonesia memakai koma.</span>
-      </label>
-      <label class="field">
-        <span class="label">Pemisah kolom CSV</span>
-        <select name="csv_sep"><option value=";" {{if eq $d.Export.Sep ";"}}selected{{end}}>Titik koma ( ; )</option><option value="," {{if eq $d.Export.Sep ","}}selected{{end}}>Koma ( , )</option></select>
-        <span class="help">Pilih koma bila desimal memakai titik.</span>
-      </label>
-      <label class="field">
-        <span class="label">Format waktu</span>
-        <select name="time_format"><option value="iso" {{if eq $d.Export.Time "iso"}}selected{{end}}>2026-12-31 14:30:00</option><option value="id" {{if eq $d.Export.Time "id"}}selected{{end}}>31/12/2026 14:30:00</option></select>
-        <span class="help">Semua waktu dalam WIB.</span>
-      </label>
+
+    <div class="card">
+      <div class="card-head"><div><h3>Isi Laporan</h3><p class="help">Periode (harian, mingguan, bulanan, tahunan, atau rentang tanggal) dipilih saat mengunduh.</p></div></div>
+      <div class="field-row">
+        <label class="field"><span class="label">Judul laporan</span><input name="title" value="{{$c.Title}}" maxlength="160" placeholder="Laporan Data Muka Air"></label>
+        <label class="field"><span class="label">Warna aksen</span><select name="accent">{{range $d.Accents}}<option value="{{.Key}}" {{if eq $c.Accent .Key}}selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+      </div>
+      <div class="field-row">
+        <label class="field"><span class="label">Ukuran kertas</span><select name="paper"><option {{if eq $c.Paper "A4"}}selected{{end}}>A4</option><option value="F4" {{if eq $c.Paper "F4"}}selected{{end}}>F4 (folio)</option><option {{if eq $c.Paper "Letter"}}selected{{end}}>Letter</option></select></label>
+        <label class="field"><span class="label">Arah kertas</span><select name="orient"><option value="P" {{if eq $c.Orient "P"}}selected{{end}}>Tegak (potret)</option><option value="L" {{if eq $c.Orient "L"}}selected{{end}}>Mendatar (lanskap)</option></select></label>
+        <label class="field"><span class="label">Isi data bawaan</span><select name="interval">{{range $d.Intervals}}<option value="{{.Key}}" {{if eq $c.Interval .Key}}selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+      </div>
+      <div class="field">
+        <span class="label">Bagian yang ditampilkan di PDF</span>
+        <div class="station-picks">
+          <label class="check-card"><input type="checkbox" name="show_summary" value="1" {{if $c.ShowSummary}}checked{{end}}><span><strong>Ringkasan</strong><small>Terendah, tertinggi, rata-rata, terakhir</small></span></label>
+          <label class="check-card"><input type="checkbox" name="show_chart" value="1" {{if $c.ShowChart}}checked{{end}}><span><strong>Grafik</strong><small>Elevasi dan batas siaga</small></span></label>
+          <label class="check-card"><input type="checkbox" name="show_table" value="1" {{if $c.ShowTable}}checked{{end}}><span><strong>Tabel data</strong><small>Rincian per waktu</small></span></label>
+        </div>
+      </div>
+      <div class="field">
+        <span class="label">Kolom data</span>
+        <div class="station-picks">
+          <label class="check-card is-locked"><input type="checkbox" checked disabled><span><strong>Waktu &amp; Elevasi</strong><small>selalu ada</small></span></label>
+          {{range $d.Columns}}<label class="check-card"><input type="checkbox" name="col_{{.Key}}" value="1" {{if index $c.Columns .Key}}checked{{end}}><span><strong>{{.Label}}</strong>{{if eq .Key "gate"}}<small>hanya stasiun pintu</small>{{end}}</span></label>
+          {{end}}
+        </div>
+      </div>
+      <div class="field-row">
+        <label class="field"><span class="label">Tanda desimal</span><select name="decimal"><option value="," {{if eq $c.Decimal ","}}selected{{end}}>Koma (2,45)</option><option value="." {{if eq $c.Decimal "."}}selected{{end}}>Titik (2.45)</option></select></label>
+        <label class="field"><span class="label">Pemisah kolom CSV</span><select name="csv_sep"><option value=";" {{if eq $c.Sep ";"}}selected{{end}}>Titik koma ( ; )</option><option value="," {{if eq $c.Sep ","}}selected{{end}}>Koma ( , )</option></select></label>
+        <label class="field"><span class="label">Format waktu</span><select name="time_format"><option value="iso" {{if eq $c.Time "iso"}}selected{{end}}>2026-12-31 14:30:00</option><option value="id" {{if eq $c.Time "id"}}selected{{end}}>31/12/2026 14:30:00</option></select></label>
+      </div>
     </div>
-    <div class="form-actions"><button class="btn btn-primary" type="submit">{{icon "check"}} Simpan Format</button></div>
+
+    <div class="card">
+      <div class="card-head"><div><h3>Pengesahan &amp; Kaki Halaman</h3><p class="help">Kolom tanda tangan dicetak di akhir laporan PDF.</p></div></div>
+      <label class="check"><input type="checkbox" name="sign_on" value="1" {{if $c.SignOn}}checked{{end}}><span>Tampilkan kolom tanda tangan</span></label>
+      <div class="field-row">
+        <label class="field"><span class="label">Kota</span><input name="sign_city" value="{{$c.SignCity}}" maxlength="60" placeholder="contoh: Kediri"></label>
+        <label class="field"><span class="label">Jabatan</span><input name="sign_role" value="{{$c.SignRole}}" maxlength="100" placeholder="contoh: Kepala Seksi O&amp;P"></label>
+      </div>
+      <div class="field-row">
+        <label class="field"><span class="label">Nama penanda tangan</span><input name="sign_name" value="{{$c.SignName}}" maxlength="100" placeholder="Kosong = garis titik untuk tanda tangan manual"></label>
+        <label class="field"><span class="label">NIP / nomor pegawai</span><input name="sign_id" value="{{$c.SignID}}" maxlength="60" placeholder="contoh: NIP. 19800101 200501 1 001"></label>
+      </div>
+      <label class="field"><span class="label">Teks kaki halaman</span><input name="footer" value="{{$c.Footer}}" maxlength="160" placeholder="Kosong = nama instansi"><span class="help">Dicetak di kiri bawah setiap halaman, bersama waktu cetak dan nomor halaman.</span></label>
+    </div>
+
+    <div class="card report-actions">
+      <label class="field"><span class="label">Stasiun untuk pratinjau</span><select name="preview_station">{{range $d.Stations}}<option value="{{.Code}}">{{.Name}}</option>{{end}}</select><span class="help">Pratinjau memakai data 7 hari terakhir dan isian di atas, tanpa menyimpan.</span></label>
+      <div class="btn-row">
+        {{if and (not $d.IsAdmin) $c.Own}}<button class="btn btn-ghost" type="submit" formaction="/pengaturan/laporan/bawaan" formnovalidate data-confirm="Hapus format milik Anda dan kembali memakai format bawaan?">Pakai format bawaan</button>{{end}}
+        <button class="btn btn-ghost" type="submit" formaction="/pengaturan/laporan/pratinjau" formtarget="_blank">{{icon "file"}} Lihat Pratinjau PDF</button>
+        <button class="btn btn-primary" type="submit">{{icon "check"}} Simpan Format</button>
+      </div>
+    </div>
   </form>
 
   {{else if eq $d.Section "koneksi"}}
-   <form method="post" class="form card" novalidate>
+   <form method="post" class="form card" novalidate data-unsaved>
     <input type="hidden" name="_csrf" value="{{.CSRF}}">
     <div class="card-head">
       <div><h3>Koneksi Broker MQTT</h3><p class="help">Server web berlangganan data dari broker ini. Perangkat lapangan terhubung ke broker yang sama.</p></div>

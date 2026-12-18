@@ -280,26 +280,71 @@
   document.getElementById("hist-prev").addEventListener("click", () => { if (histPage > 1) { histPage--; loadHistory(); } });
   document.getElementById("hist-next").addEventListener("click", () => { if (histPage < histPages) { histPage++; loadHistory(); } });
 
-  function updateExportLinks() {
-    const base = `/monitoring/${encodeURIComponent(code)}/ekspor?${qs()}`;
-    document.getElementById("exp-csv").href = base + "&format=csv";
-    document.getElementById("exp-xlsx").href = base + "&format=xlsx";
-    document.getElementById("exp-pdf").href = base + "&format=pdf";
-    const pdfView = document.getElementById("exp-pdf-view");
-    if (pdfView) pdfView.href = base + "&format=pdf&view=1";
+  // ---- Unduh laporan: periode harian / mingguan / bulanan / tahunan / rentang (zona pengguna) ----
+  const dl = document.getElementById("dl-dialog");
+  const dlForm = document.getElementById("dl-form");
+  const MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+  const pad = (v) => String(v).padStart(2, "0");
+  const todayLocal = () => new Date(Date.now() + A.tz.off * 3600e3).toISOString().slice(0, 10);
+  let period = "grafik"; // bawaan: rentang yang sedang tampil di grafik
+  (() => {
+    const t = todayLocal(), y = +t.slice(0, 4), m = +t.slice(5, 7);
+    document.getElementById("dl-month").innerHTML = MONTHS.map((n, i) => `<option value="${i + 1}" ${i + 1 === m ? "selected" : ""}>${n}</option>`).join("");
+    document.getElementById("dl-year").innerHTML = [0, 1, 2, 3, 4].map((k) => `<option>${y - k}</option>`).join("");
+    ["dl-date", "dl-to"].forEach((id) => { document.getElementById(id).value = t; document.getElementById(id).max = t; });
+    const f = new Date(Date.parse(t) - 6 * 864e5).toISOString().slice(0, 10);
+    document.getElementById("dl-from").value = f;
+    document.getElementById("dl-from").max = t;
+  })();
+  // Batas periode sebagai tanggal kalender zona pengguna, "sampai" inklusif.
+  function dlRange() {
+    const v = (id) => document.getElementById(id).value;
+    const d = (s) => new Date(s + "T00:00:00Z");
+    const iso = (x) => x.toISOString().slice(0, 10);
+    let a, b;
+    if (period === "grafik") { const g = computeRange(); return { from: g.from.toISOString(), to: g.to.toISOString(), label: rangeLabel(), days: (g.to - g.from) / 864e5 }; }
+    if (period === "harian") { a = b = d(v("dl-date")); }
+    else if (period === "mingguan") { const x = d(v("dl-date")); a = new Date(x - ((x.getUTCDay() + 6) % 7) * 864e5); b = new Date(+a + 6 * 864e5); }
+    else if (period === "bulanan") { const y = +v("dl-year"), m = +v("dl-month"); a = new Date(Date.UTC(y, m - 1, 1)); b = new Date(Date.UTC(y, m, 0)); }
+    else if (period === "tahunan") { const y = +v("dl-year"); a = new Date(Date.UTC(y, 0, 1)); b = new Date(Date.UTC(y, 11, 31)); }
+    else { a = d(v("dl-from")); b = d(v("dl-to")); }
+    if (isNaN(a) || isNaN(b)) return null;
+    return { a: iso(a), b: iso(b), days: Math.round((b - a) / 864e5) + 1 };
   }
-  // Rentang preset bergeser seiring waktu: perbarui tautan tepat saat diklik.
-  ["exp-csv", "exp-xlsx", "exp-pdf"].forEach((id) => document.getElementById(id).addEventListener("click", () => {
-    updateExportLinks();
-    setTimeout(() => { document.getElementById("dl-menu").open = false; }, 50);
+  function dlRefresh() {
+    dl.querySelectorAll(".dl-period .seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.period === period));
+    dl.querySelectorAll("[data-for]").forEach((el) => { el.hidden = !el.dataset.for.split(" ").includes(period); });
+    const r = dlRange();
+    const fmt = (s) => { const [y, m, dd] = s.split("-"); return `${+dd} ${MONTHS[+m - 1]} ${y}`; };
+    const out = document.getElementById("dl-summary");
+    if (r && r.label) { out.classList.remove("err"); out.textContent = `Periode: ${r.label}, sama dengan grafik di atas.`; return r; }
+    if (!r || r.days < 1) { out.textContent = "Tanggal akhir harus setelah tanggal awal."; out.classList.add("err"); return null; }
+    if (r.days > 366) { out.textContent = "Rentang maksimal 1 tahun."; out.classList.add("err"); return null; }
+    out.classList.remove("err");
+    out.textContent = `Periode: ${fmt(r.a)}${r.a === r.b ? "" : " sampai " + fmt(r.b)} (${r.days} hari), pukul 00.00 sampai 23.59 ${A.tz.code}.`;
+    return r;
+  }
+  document.getElementById("dl-open").addEventListener("click", () => { dlRefresh(); dl.showModal(); });
+  dl.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => dl.close()));
+  dl.addEventListener("click", (e) => { if (e.target === dl) dl.close(); });
+  dl.querySelector(".dl-period").addEventListener("click", (e) => { const b = e.target.closest("[data-period]"); if (b) { period = b.dataset.period; dlRefresh(); } });
+  dlForm.addEventListener("input", dlRefresh);
+  dlForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const r = dlRefresh();
+    if (!r) return;
+    const p = new URLSearchParams({
+      format: dlForm.format.value, periode: r.label ? "rentang" : period, interval: document.getElementById("dl-interval").value,
+      from: r.from || `${r.a}T00:00:00${A.tz.iso}`, to: r.to || `${r.b}T23:59:59${A.tz.iso}`,
+    });
+    location.href = `/monitoring/${encodeURIComponent(code)}/ekspor?${p}`;
+    dl.close();
     A.toast && A.toast("Menyiapkan file unduhan...");
-  }));
-  document.addEventListener("click", (e) => { const m = document.getElementById("dl-menu"); if (m.open && !m.contains(e.target)) m.open = false; });
+  });
 
   function applyRange() {
     document.getElementById("range-label").textContent = rangeLabel();
     histPage = 1;
-    updateExportLinks();
     loadSeries();
     loadHistory();
   }
@@ -318,8 +363,8 @@
   document.getElementById("range-form").addEventListener("submit", (e) => {
     e.preventDefault();
     if (!fromIn.value || !toIn.value) return;
-    const from = new Date(fromIn.value + "T00:00:00+07:00");
-    const to = new Date(toIn.value + "T00:00:00+07:00");
+    const from = new Date(fromIn.value + "T00:00:00" + A.tz.iso);
+    const to = new Date(toIn.value + "T00:00:00" + A.tz.iso);
     to.setDate(to.getDate() + 1);
     if (from >= to) { A.toast("Tanggal awal harus sebelum atau sama dengan tanggal akhir.", "err"); return; }
     if (to - from > 366 * 86400e3) { A.toast("Rentang maksimal 1 tahun.", "err"); return; }

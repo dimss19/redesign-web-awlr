@@ -98,6 +98,11 @@ func (s *Server) Routes() http.Handler {
 			r.Get("/alarm", s.alarms)
 			r.Get("/akun", s.accountPage)
 			r.Post("/akun", s.accountSubmit)
+			r.Get("/pengaturan", s.settingsPage)
+			r.Post("/pengaturan/identitas", s.settingsBrand)
+			r.Post("/pengaturan/laporan", s.settingsReport)
+			r.Post("/pengaturan/laporan/pratinjau", s.settingsReportPreview)
+			r.Post("/pengaturan/laporan/bawaan", s.settingsReportReset)
 
 			r.Get("/api/stations", s.apiStations)
 			r.Get("/api/alarms/latest", s.apiLatestAlarm)
@@ -120,10 +125,7 @@ func (s *Server) Routes() http.Handler {
 				r.Post("/pengguna/baru", s.userCreate)
 				r.Get("/pengguna/{id}", s.userEdit)
 				r.Post("/pengguna/{id}", s.userUpdate)
-				r.Get("/pengaturan", s.settingsPage)
 				r.Post("/pengaturan", s.settingsSubmit)
-				r.Post("/pengaturan/identitas", s.settingsBrand)
-				r.Post("/pengaturan/unduhan", s.settingsExport)
 				r.Get("/log-aktivitas", s.auditPage)
 			})
 		})
@@ -287,6 +289,12 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 		p.AlarmCount, _ = s.Store.CountActiveAlarmsIn(r.Context(), p.User.AccessIDs())
 	}
 	t, err := s.template(name)
+	if err == nil {
+		// Templat di cache tidak pernah dijalankan, jadi bisa di-clone untuk zona waktu pengguna.
+		if t, err = t.Clone(); err == nil {
+			t.Funcs(zoneFuncs(userZone(r)))
+		}
+	}
 	if err != nil {
 		s.Log.Error("template", "name", name, "err", err)
 		http.Error(w, "Terjadi kesalahan tampilan", http.StatusInternalServerError)
