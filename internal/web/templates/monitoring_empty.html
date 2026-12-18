@@ -1,0 +1,12 @@
+{{define "content"}}
+<div class="empty-state">
+  <span class="empty-icon">{{icon "pin"}}</span>
+  <h2>Belum ada stasiun</h2>
+  {{if .User.IsAdmin}}
+  <p>Tambahkan stasiun pertama. Setelah perangkat mengirim data lewat MQTT, grafik dan riwayat akan muncul di sini.</p>
+  <a class="btn btn-primary" href="/stasiun/baru">{{icon "plus"}} Tambah Stasiun</a>
+  {{else}}
+  <p>Belum ada stasiun untuk akun Anda. Hubungi Administrator.</p>
+  {{end}}
+</div>
+{{end}}

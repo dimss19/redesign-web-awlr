@@ -1,0 +1,7 @@
+# rahasia lokal
+.env
+
+# hasil build dan cache
+bin/
+__pycache__/
+*.log

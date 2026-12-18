@@ -1,0 +1,151 @@
+{{define "content"}}
+{{$d := .Data}}{{$e := $d.Errors}}
+<div class="page settings-page">
+  <nav class="settings-nav" aria-label="Bagian pengaturan">
+    <a class="snav {{if eq $d.Section "identitas"}}active{{end}}" href="/pengaturan?bagian=identitas">{{icon "user"}}<span><strong>Identitas</strong><small>Nama dan logo aplikasi</small></span></a>
+    <a class="snav {{if eq $d.Section "unduhan"}}active{{end}}" href="/pengaturan?bagian=unduhan">{{icon "download"}}<span><strong>Unduhan</strong><small>Format CSV, Excel, PDF</small></span></a>
+    <a class="snav {{if eq $d.Section "koneksi"}}active{{end}}" href="/pengaturan?bagian=koneksi">{{icon "signal"}}<span><strong>Koneksi MQTT</strong><small>Broker dan batas offline</small></span></a>
+    <a class="snav {{if eq $d.Section "perangkat"}}active{{end}}" href="/pengaturan?bagian=perangkat">{{icon "file"}}<span><strong>Format Perangkat</strong><small>Panduan payload JSON</small></span></a>
+  </nav>
+  <div class="settings-body">
+  {{if eq $d.Section "identitas"}}
+ {{/* satu bagian tampil sesuai tab aktif */}}
+  <form method="post" action="/pengaturan/identitas" enctype="multipart/form-data" class="form card" id="identitas">
+    <input type="hidden" name="_csrf" value="{{.CSRF}}">
+    <div class="card-head"><div><h3>Identitas Bawaan</h3><p class="help">Dipakai di halaman masuk, oleh Administrator, dan oleh operator yang belum punya logo sendiri. Logo tiap operator diatur di <a href="/pengguna">Pengguna</a>, buka Ubah pada operator tersebut.</p></div></div>
+    <div class="brand-preview" id="brand-preview" data-mode="{{.Brand.LogoMode}}">
+      <div class="bp-light"><span class="bp-logo" style="--logo:url('{{.Brand.LogoURL}}')"></span><span class="bp-text"><strong>{{.Brand.Name}}</strong><small>Mode terang</small></span></div>
+      <div class="bp-dark"><span class="bp-logo" style="--logo:url('{{.Brand.LogoURL}}')"></span><span class="bp-text"><strong>{{.Brand.Name}}</strong><small>Mode gelap</small></span></div>
+    </div>
+    <div class="field-row">
+      <label class="field">
+        <span class="label">Nama aplikasi</span>
+        <input name="brand_name" value="{{.Brand.Name}}" maxlength="60" required>
+        <span class="help">Kata pertama tebal, sisanya berwarna biru. Contoh: AWLR Terraflow.</span>
+      </label>
+      <label class="field">
+        <span class="label">Keterangan kecil</span>
+        <input name="brand_tagline" value="{{.Brand.Tagline}}" maxlength="80" placeholder="Pemantauan muka air">
+        <span class="help">Tampil di bawah nama. Boleh dikosongkan.</span>
+      </label>
+    </div>
+    <label class="field">
+      <span class="label">Logo operator</span>
+      <input type="file" name="brand_logo" id="brand-logo" accept="image/png,image/jpeg">
+      <span class="help">PNG atau JPG, maksimal 1 MB. PNG dengan latar transparan paling bagus.{{if .Brand.Custom}} Kosongkan bila logo tidak diganti.{{end}}</span>
+    </label>
+    <div class="field">
+      <span class="label">Warna logo</span>
+      <div class="radio-cards">
+        <label class="radio-card"><input type="radio" name="brand_logo_mode" value="mono" {{if .Brand.IsMono}}checked{{end}}>
+          <span><strong>Satu warna, ikut tema</strong><small>Logo garis/siluet. Otomatis biru tua di mode terang dan putih di mode gelap.</small></span></label>
+        <label class="radio-card"><input type="radio" name="brand_logo_mode" value="color" {{if not .Brand.IsMono}}checked{{end}}>
+          <span><strong>Warna asli</strong><small>Logo berwarna ditampilkan apa adanya.</small></span></label>
+      </div>
+    </div>
+    {{if .Brand.Custom}}<label class="check"><input type="checkbox" name="brand_logo_reset" value="1"><span>Kembalikan ke logo bawaan</span></label>{{end}}
+    <div class="form-actions"><button class="btn btn-primary" type="submit">{{icon "check"}} Simpan Identitas</button></div>
+  </form>
+
+  {{else if eq $d.Section "unduhan"}}
+   <form method="post" action="/pengaturan/unduhan" class="form card" id="unduhan">
+    <input type="hidden" name="_csrf" value="{{.CSRF}}">
+    <div class="card-head"><div><h3>Format Unduhan Data</h3><p class="help">Berlaku untuk unduhan CSV, Excel, dan PDF di halaman Monitoring.</p></div></div>
+    <label class="field">
+      <span class="label">Judul laporan</span>
+      <input name="title" value="{{$d.Export.Title}}" maxlength="100" placeholder="Laporan Data Muka Air">
+      <span class="help">Tampil di bagian atas PDF dan Excel, di bawah nama operator.</span>
+    </label>
+    <div class="field">
+      <span class="label">Kolom yang disertakan</span>
+      <div class="station-picks">
+        <label class="check-card is-locked"><input type="checkbox" checked disabled><span><strong>Waktu &amp; Elevasi</strong><small class="mono">selalu ada</small></span></label>
+        {{range $d.Columns}}<label class="check-card"><input type="checkbox" name="col_{{.Key}}" value="1" {{if index $d.Export.Columns .Key}}checked{{end}}><span><strong>{{.Label}}</strong>{{if eq .Key "gate"}}<small>hanya stasiun pintu</small>{{end}}</span></label>
+        {{end}}
+      </div>
+    </div>
+    <div class="field-row">
+      <label class="field">
+        <span class="label">Tanda desimal</span>
+        <select name="decimal"><option value="," {{if eq $d.Export.Decimal ","}}selected{{end}}>Koma (2,45)</option><option value="." {{if eq $d.Export.Decimal "."}}selected{{end}}>Titik (2.45)</option></select>
+        <span class="help">Excel berbahasa Indonesia memakai koma.</span>
+      </label>
+      <label class="field">
+        <span class="label">Pemisah kolom CSV</span>
+        <select name="csv_sep"><option value=";" {{if eq $d.Export.Sep ";"}}selected{{end}}>Titik koma ( ; )</option><option value="," {{if eq $d.Export.Sep ","}}selected{{end}}>Koma ( , )</option></select>
+        <span class="help">Pilih koma bila desimal memakai titik.</span>
+      </label>
+      <label class="field">
+        <span class="label">Format waktu</span>
+        <select name="time_format"><option value="iso" {{if eq $d.Export.Time "iso"}}selected{{end}}>2026-12-31 14:30:00</option><option value="id" {{if eq $d.Export.Time "id"}}selected{{end}}>31/12/2026 14:30:00</option></select>
+        <span class="help">Semua waktu dalam WIB.</span>
+      </label>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">{{icon "check"}} Simpan Format</button></div>
+  </form>
+
+  {{else if eq $d.Section "koneksi"}}
+   <form method="post" class="form card" novalidate>
+    <input type="hidden" name="_csrf" value="{{.CSRF}}">
+    <div class="card-head">
+      <div><h3>Koneksi Broker MQTT</h3><p class="help">Server web berlangganan data dari broker ini. Perangkat lapangan terhubung ke broker yang sama.</p></div>
+      {{if $d.Connected}}<span class="badge badge-online">Terhubung</span>{{else}}<span class="badge badge-offline">Tidak terhubung</span>{{end}}
+    </div>
+    <label class="field {{if index $e "mqtt_url"}}has-error{{end}}">
+      <span class="label">Alamat broker</span>
+      <input name="mqtt_url" value="{{$d.RT.MQTTURL}}" class="mono" required placeholder="ssl://mqtt.domain-anda.id:8883">
+      {{with index $e "mqtt_url"}}<span class="help err">{{.}}</span>{{else}}<span class="help">Gunakan ssl:// dan port 8883 untuk broker di internet. tcp:// hanya untuk jaringan lokal.</span>{{end}}
+    </label>
+    <div class="field-row">
+      <label class="field">
+        <span class="label">Nama pengguna broker</span>
+        <input name="mqtt_username" value="{{$d.RT.MQTTUsername}}" autocomplete="off">
+        <span class="help">Kosongkan bila broker tidak memakai akun.</span>
+      </label>
+      <label class="field">
+        <span class="label">Password broker</span>
+        <input name="mqtt_password" type="password" autocomplete="new-password" placeholder="{{if $d.HasPass}}tersimpan, kosongkan bila tidak diganti{{end}}">
+        {{if $d.HasPass}}<input type="hidden" name="mqtt_password_keep" value="1">{{end}}
+        <span class="help">Password tidak pernah ditampilkan kembali.</span>
+      </label>
+    </div>
+    <div class="field-row">
+      <label class="field {{if index $e "mqtt_prefix"}}has-error{{end}}">
+        <span class="label">Awalan topik</span>
+        <input name="mqtt_prefix" value="{{$d.RT.TopicPrefix}}" class="mono" required>
+        {{with index $e "mqtt_prefix"}}<span class="help err">{{.}}</span>{{else}}<span class="help">Topik lengkap: awalan/KODE-STASIUN/tele</span>{{end}}
+      </label>
+      <label class="field {{if index $e "stale_seconds"}}has-error{{end}}">
+        <span class="label">Batas offline (detik)</span>
+        <input name="stale_seconds" value="{{$d.RT.StaleSeconds}}" inputmode="numeric" required>
+        {{with index $e "stale_seconds"}}<span class="help err">{{.}}</span>{{else}}<span class="help">Stasiun dianggap offline bila tidak ada data selama waktu ini. Sarankan 3x interval kirim perangkat.</span>{{end}}
+      </label>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">{{icon "check"}} Simpan Pengaturan</button></div>
+  </form>
+  {{else}}
+  <section class="card">
+    <div class="card-head"><div><h3>Format Data Perangkat</h3><p class="help">Panduan untuk programmer perangkat / PLC. Semua payload berformat JSON.</p></div></div>
+    <dl class="topic-doc">
+      <dt><span class="mono">{{$d.RT.TopicPrefix}}/KODE/tele</span> <small>perangkat ke server</small></dt>
+      <dd><code>{"ts":1797393076,"dist":2.41,"batt":12.9,"rssi":71,"gp":40}</code>
+        <span class="help">dist = jarak sensor ke muka air (m). Bila perangkat sudah menghitung elevasi, kirim "wl" sebagai ganti "dist". ts (epoch detik), batt, rssi, gp (posisi pintu %) opsional.</span></dd>
+      <dt><span class="mono">{{$d.RT.TopicPrefix}}/KODE/status</span> <small>perangkat ke server, retain</small></dt>
+      <dd><code>{"online":true}</code><span class="help">Atur juga sebagai Last Will dengan {"online":false} agar stasiun langsung tampil offline saat koneksi putus.</span></dd>
+      <dt><span class="mono">{{$d.RT.TopicPrefix}}/KODE/state</span> <small>khusus pintu</small></dt>
+      <dd><code>{"mode":"REMOTE","gate":"STOPPED","motor":"STOP","gp":40,"lim_open":false,"lim_close":false,"ilk_ok":true,"ilk_code":0}</code></dd>
+      <dt><span class="mono">{{$d.RT.TopicPrefix}}/KODE/cmd</span> <small>server ke perangkat</small></dt>
+      <dd><code>{"cmd_id":"uuid","seq":12,"cmd":"SET_POSITION","value":45,"ts":1797393100,"ttl":30}</code>
+        <span class="help">cmd: OPEN, CLOSE, STOP, SET_POSITION, SET_MODE (value AUTO/REMOTE).</span></dd>
+      <dt><span class="mono">{{$d.RT.TopicPrefix}}/KODE/cmd/ack</span> <small>perangkat ke server</small></dt>
+      <dd><code>{"cmd_id":"uuid","seq":12,"status":"ACCEPTED","code":0}</code><span class="help">status: ACCEPTED, REJECTED, DONE, FAILED. Balas dalam 15 detik.</span></dd>
+      <dt><span class="mono">{{$d.RT.TopicPrefix}}/KODE/settings/set</span> dan <span class="mono">settings/state</span></dt>
+      <dd><code>{"sp_hi":3.0,"sp_lo":2.0,"gp_min":0,"gp_max":100}</code><span class="help">PLC membalas lewat settings/state dengan nilai yang benar-benar diterapkan.</span></dd>
+      <dt><span class="mono">{{$d.RT.TopicPrefix}}/KODE/alarm</span> <small>perangkat ke server</small></dt>
+      <dd><code>{"code":"ESTOP","active":true}</code><span class="help">Kode: WL_SENSOR, VFD_FAULT, VFD_COMM, OPEN_TIMEOUT, CLOSE_TIMEOUT, LIMIT_CONFLICT, ESTOP, BATT_LOW, TEMP_HIGH, POS_DEVIATION.</span></dd>
+    </dl>
+  </section>
+  {{end}}
+  </div>
+</div>
+{{end}}

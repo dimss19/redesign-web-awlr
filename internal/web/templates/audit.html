@@ -1,0 +1,24 @@
+{{define "content"}}
+{{$d := .Data}}
+<div class="page">
+  <p class="help">Semua tindakan penting tercatat: masuk, perintah pintu, kalibrasi, perubahan stasiun, pengguna, dan pengaturan. Total {{$d.Total}} catatan.</p>
+  <section class="card">
+    <div class="table-wrap">
+      <table class="table table-stack">
+        <thead><tr><th>Waktu (WIB)</th><th>Pengguna</th><th>Aktivitas</th><th>Objek</th><th>Rincian</th><th>Alamat IP</th></tr></thead>
+        <tbody>
+          {{range $d.Rows}}
+          <tr><td class="nowrap">{{fmtTime .CreatedAt}}</td><td>{{.UserName}}</td><td>{{.Label}}</td>
+            <td class="mono nowrap">{{if .EntityID}}{{.EntityID}}{{else}}-{{end}}</td>
+            <td class="detail">{{with auditDetail .Detail}}{{.}}{{else}}<span class="muted">-</span>{{end}}</td>
+            <td class="mono nowrap">{{.IP}}</td></tr>
+          {{else}}
+          <tr><td colspan="6" class="muted center">Belum ada aktivitas.</td></tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{template "pager" (dict "Page" $d.Page "Pages" $d.Pages "Base" "/log-aktivitas?")}}
+  </section>
+</div>
+{{end}}

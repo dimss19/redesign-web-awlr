@@ -1,0 +1,31 @@
+{{define "content"}}
+<div class="login-wrap">
+  <section class="login-side">
+    <div class="login-brand">{{template "logo" .Brand}}{{template "brandText" .Brand}}</div>
+    <h2>Pemantauan muka air dan kendali pintu air dalam satu tempat.</h2>
+    <p>Data dari setiap stasiun masuk otomatis. Elevasi, riwayat, dan status pintu bisa dipantau langsung dari peta.</p>
+  </section>
+  <section class="login-card">
+    <button class="theme-btn login-theme" type="button" data-theme-toggle title="Ganti mode terang / gelap" aria-label="Ganti mode terang atau gelap"><span class="i-moon">{{icon "moon"}}</span><span class="i-sun">{{icon "sun"}}</span></button>
+    <h1>Masuk</h1>
+    <p class="muted">Gunakan akun yang dibuat oleh Administrator.</p>
+    {{with .Data}}
+    {{if .Error}}<div class="flash flash-err inline" role="alert">{{icon "alert"}}<span>{{.Error}}</span></div>{{end}}
+    <form method="post" action="/login" class="form" autocomplete="on">
+      <input type="hidden" name="next" value="{{.Next}}">
+      <label class="field">
+        <span class="label">Nama pengguna</span>
+        <input name="username" value="{{.Username}}" autocomplete="username" required autofocus>
+      </label>
+      <label class="field">
+        <span class="label">Password</span>
+        <input name="password" type="password" autocomplete="current-password" required>
+        <span class="help">Akun terkunci 15 menit setelah 5 kali salah password.</span>
+      </label>
+      <button class="btn btn-primary btn-block" type="submit">Masuk</button>
+    </form>
+    {{end}}
+    <p class="help center">Lupa password? Hubungi Administrator untuk mengatur ulang.</p>
+  </section>
+</div>
+{{end}}

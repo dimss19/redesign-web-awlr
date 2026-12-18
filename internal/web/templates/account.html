@@ -1,0 +1,20 @@
+{{define "content"}}
+<div class="page account-grid">
+  <section class="card">
+    <div class="card-head"><div><h3>Profil</h3></div></div>
+    <dl class="kv">
+      <div><dt>Nama</dt><dd>{{.User.Name}}</dd></div>
+      <div><dt>Nama pengguna</dt><dd class="mono">{{.User.Username}}</dd></div>
+    </dl>
+    <p class="help">Nama diubah oleh Administrator.</p>
+  </section>
+  <form method="post" class="form card">
+    <input type="hidden" name="_csrf" value="{{.CSRF}}">
+    <div class="card-head"><div><h3>Ganti Password</h3><p class="help">Setelah diganti, sesi Anda di perangkat lain otomatis dikeluarkan.</p></div></div>
+    <label class="field"><span class="label">Password saat ini</span><input name="current" type="password" autocomplete="current-password" required></label>
+    <label class="field"><span class="label">Password baru</span><input name="password" type="password" autocomplete="new-password" minlength="8" required><span class="help">Minimal 8 karakter.</span></label>
+    <label class="field"><span class="label">Ulangi password baru</span><input name="password2" type="password" autocomplete="new-password" minlength="8" required></label>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">{{icon "key"}} Ganti Password</button></div>
+  </form>
+</div>
+{{end}}

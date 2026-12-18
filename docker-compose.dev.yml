@@ -1,0 +1,27 @@
+# Lingkungan pengembangan lokal: PostgreSQL + TimescaleDB dan broker MQTT.
+# Jalankan: docker compose -f docker-compose.dev.yml up -d
+services:
+  db:
+    image: timescale/timescaledb:latest-pg16
+    container_name: awlr-db-dev
+    environment:
+      POSTGRES_USER: awlr
+      POSTGRES_PASSWORD: awlr
+      POSTGRES_DB: awlr
+    ports:
+      - "5433:5432"
+    volumes:
+      - awlr-db-data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  mqtt:
+    image: eclipse-mosquitto:2
+    container_name: awlr-mqtt-dev
+    ports:
+      - "1884:1883"
+    volumes:
+      - ./deploy/mosquitto-dev.conf:/mosquitto/config/mosquitto.conf:ro
+    restart: unless-stopped
+
+volumes:
+  awlr-db-data:

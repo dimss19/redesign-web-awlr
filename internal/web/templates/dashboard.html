@@ -1,0 +1,64 @@
+{{define "content"}}
+<div class="map-page">
+  <div id="map" class="map" role="application" aria-label="Peta lokasi stasiun AWLR"></div>
+  <button class="icon-btn map-panel-launch map-notification-launch" id="notification-open" type="button" aria-label="Tampilkan notifikasi" aria-controls="notification-panel" aria-expanded="false" hidden>{{icon "bell"}}</button>
+  <button class="icon-btn map-panel-launch map-station-launch" id="station-open" type="button" aria-label="Tampilkan stasiun" aria-controls="map-panel" aria-expanded="false" hidden>{{icon "pin"}}</button>
+  <aside class="map-notification" id="notification-panel">
+    <div class="panel-head">
+      <h2>Notifikasi</h2>
+      <button class="icon-btn" id="notification-toggle" type="button" aria-label="Sembunyikan notifikasi" aria-controls="notification-panel" aria-expanded="true">{{icon "left"}}</button>
+    </div>
+    <div class="map-notification-content">
+      <div class="notification-clock">
+        <span class="notification-clock-label">Waktu Indonesia Barat</span>
+        <strong id="notification-clock">--:--:--</strong>
+        <span id="notification-date" class="muted"></span>
+      </div>
+      <div class="summary" id="summary">
+        <div class="sum"><span class="sum-num" data-sum="total">0</span><span class="sum-label">Total</span></div>
+        <div class="sum"><span class="sum-num ok" data-sum="online">0</span><span class="sum-label">Online</span></div>
+        <div class="sum"><span class="sum-num off" data-sum="offline">0</span><span class="sum-label">Offline</span></div>
+        <div class="sum"><span class="sum-num warn" data-sum="alert">0</span><span class="sum-label">Status siaga</span></div>
+      </div>
+      <div class="notification-section-title"><strong>Alarm terbaru</strong><a class="map-notification-link" href="/alarm">Lihat semua</a></div>
+      <div id="notification-empty" class="notification-empty" hidden>{{icon "check"}} Tidak ada alarm aktif</div>
+      <div id="latest-alarm" aria-live="polite" hidden></div>
+      <details class="map-legend" id="map-legend" open>
+        <summary class="legend-title">Keterangan peta <span class="legend-chevron">{{icon "down"}}</span></summary>
+        <div class="legend-body">
+          <span class="legend-section-label">Jenis stasiun</span>
+          <div class="legend-types">
+            <div class="legend-row"><span class="legend-pin">{{icon "awlr"}}</span><span><strong>AWLR</strong><small>Monitoring air</small></span></div>
+            <div class="legend-row"><span class="legend-pin">{{icon "gatewater"}}</span><span><strong>Pintu otomatis</strong><small>AWLR + kendali</small></span></div>
+          </div>
+          <span class="legend-section-label">Status stasiun</span>
+          <div class="legend-statuses">
+            <div class="legend-row legend-status normal"><span class="dot dot-online"></span>Normal</div>
+            <div class="legend-row legend-status waspada"><span class="dot dot-waspada"></span>Waspada</div>
+            <div class="legend-row legend-status siaga"><span class="dot dot-siaga"></span>Siaga</div>
+            <div class="legend-row legend-status awas"><span class="dot dot-awas"></span>Awas</div>
+            <div class="legend-row legend-status offline"><span class="dot dot-offline"></span>Offline</div>
+          </div>
+        </div>
+      </details>
+    </div>
+  </aside>
+
+  <aside class="map-panel" id="map-panel">
+    <div class="panel-head">
+      <h2>Stasiun</h2>
+      <button class="icon-btn panel-toggle" id="panel-toggle" type="button" aria-label="Sembunyikan daftar" aria-controls="map-panel" aria-expanded="true">{{icon "right"}}</button>
+    </div>
+    <div class="panel-filters">
+      <label class="search">{{icon "search"}}<input id="f-search" type="search" placeholder="Cari nama, kode, lokasi" aria-label="Cari stasiun"></label>
+      <div class="chips" role="group" aria-label="Saring jenis stasiun">
+        <button type="button" class="chip active" data-kind="">Semua</button>
+        <button type="button" class="chip" data-kind="awlr">Monitoring</button>
+        <button type="button" class="chip" data-kind="gate">Pintu Otomatis</button>
+      </div>
+    </div>
+    <ul class="station-list" id="station-list"></ul>
+  </aside>
+</div>
+<script type="application/json" id="page-data">{{json .Data}}</script>
+{{end}}

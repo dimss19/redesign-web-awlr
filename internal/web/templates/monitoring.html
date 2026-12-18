@@ -1,0 +1,372 @@
+{{define "content"}}
+{{$d := .Data}}{{$s := $d.Station}}{{$v := $d.View}}
+<div class="mon">
+  <div class="mon-main">
+    <section class="card st-head">
+      <a class="btn btn-ghost st-back" href="/" title="Kembali ke peta semua stasiun">{{icon "arrowleft"}} Semua Stasiun</a>
+      <div class="st-head-main">
+        <h2>{{$s.Name}}</h2>
+        <div class="st-meta">
+          <span class="st-code mono">{{$s.Code}}</span>
+          <span class="sep"></span>
+          <a class="st-loc" href="{{mapsURL $s.Latitude $s.Longitude}}" target="_blank" rel="noopener" title="Buka lokasi di Google Maps">{{icon "pin"}} {{if $s.Location}}{{$s.Location}}{{else}}Lihat lokasi{{end}} {{icon "external"}}</a>
+        </div>
+      </div>
+      <div class="st-head-side">
+        <span id="st-status">{{template "statusBadge" $v}}</span>
+        {{if gt (len $d.Stations) 1}}
+        <select class="st-switch" id="mon-select" aria-label="Pindah ke stasiun lain" title="Pindah ke stasiun lain">
+          {{range $d.Stations}}<option value="{{.Code}}" {{if eq .Code $s.Code}}selected{{end}}>{{.Name}}</option>{{end}}
+        </select>
+        {{end}}
+        {{if .User.IsAdmin}}<a class="btn btn-ghost btn-sm" href="/stasiun/{{$s.ID}}" title="Ubah data stasiun">{{icon "edit"}} Ubah</a>{{end}}
+      </div>
+    </section>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab {{if eq $d.Tab "grafik"}}active{{end}}" data-tab="grafik" role="tab" type="button">{{icon "chart"}} Grafik &amp; Riwayat</button>
+      {{if $s.IsGate}}<button class="tab {{if eq $d.Tab "pintu"}}active{{end}}" data-tab="pintu" role="tab" type="button">{{icon "gate"}} Pintu Air</button>{{end}}
+      <button class="tab {{if eq $d.Tab "kalibrasi"}}active{{end}}" data-tab="kalibrasi" role="tab" type="button">{{icon "ruler"}} Kalibrasi Sensor</button>
+    </nav>
+
+    <!-- ============ GRAFIK & RIWAYAT ============ -->
+    <section class="tab-panel" data-panel="grafik" {{if ne $d.Tab "grafik"}}hidden{{end}}>
+      <div class="overview">
+        <section class="card gauge-card" id="gauge-card">
+          <div class="gauge-head">
+            <span class="gauge-icon">{{icon "droplet"}}</span>
+            <div>
+              <h3>Elevasi Permukaan Air</h3>
+              <span class="pill">Tinggi sensor ke dasar {{numP $s.SensorHeight 2}} m</span>
+            </div>
+          </div>
+          <div class="gauge">
+            <svg viewBox="0 0 240 196" aria-hidden="true">
+              <path class="gauge-track" d="M37.7 167.5 A95 95 0 1 1 202.3 167.5" pathLength="100"/>
+              <path class="gauge-fill" id="gauge-fill" d="M37.7 167.5 A95 95 0 1 1 202.3 167.5" pathLength="100" stroke-dasharray="0 100"/>
+            </svg>
+            <div class="gauge-center">
+              <div class="gauge-value"><span id="gauge-num">{{numP $v.Elevation 2}}</span><small>m</small></div>
+              <span class="gauge-pill" id="gauge-pill"></span>
+            </div>
+            <div class="gauge-scale"><span>0 m</span><span id="gauge-max">{{numP $s.SensorHeight 2}} m</span></div>
+          </div>
+          <dl class="mini-stats">
+            <div><dt>{{icon "ruler"}} Jarak sensor</dt><dd><span data-live="distance">{{numP $v.Distance 2}}</span> m</dd></div>
+            <div><dt>{{icon "battery"}} Baterai</dt><dd><span data-live="battery">{{numP $v.Battery 2}}</span> V</dd></div>
+            <div><dt>{{icon "signal"}} Sinyal</dt><dd><span data-live="signal">{{numP $v.Signal 0}}</span> %</dd></div>
+            {{if $s.IsGate}}<div><dt>{{icon "gate"}} Pintu</dt><dd><span data-live="gatePosition">{{if $v.Gate}}{{numP $v.Gate.Position 0}}{{else}}-{{end}}</span> %</dd></div>{{end}}
+          </dl>
+          <p class="gauge-foot" id="st-age" title="Waktu data terakhir diterima dari perangkat"><span class="dot" id="age-dot"></span>Data terakhir: <span data-age="{{isoTime $v.LastSeen}}">{{if $v.LastSeen}}{{fmtTimeP $v.LastSeen}}{{else}}Belum ada data{{end}}</span></p>
+        </section>
+
+        <div class="card chart-card">
+        <div class="card-head">
+          <div>
+            <h3>Grafik Elevasi Muka Air</h3>
+            <p class="help" id="range-label">24 jam terakhir</p>
+          </div>
+          <div class="range-tools">
+            <div class="seg" role="group" aria-label="Rentang waktu cepat">
+              <button type="button" class="seg-btn" data-preset="6">6 Jam</button>
+              <button type="button" class="seg-btn active" data-preset="24">24 Jam</button>
+              <button type="button" class="seg-btn" data-preset="168">7 Hari</button>
+              <button type="button" class="seg-btn" data-preset="720">30 Hari</button>
+            </div>
+            <form class="range-custom" id="range-form">
+              <input type="date" id="r-from" aria-label="Tanggal awal" required>
+              <span class="muted">s/d</span>
+              <input type="date" id="r-to" aria-label="Tanggal akhir" required>
+              <button class="btn btn-primary btn-sm" type="submit">Terapkan</button>
+            </form>
+          </div>
+        </div>
+        <div class="chart-stats">
+          <div><span class="cs-label">Terendah</span><span class="cs-val" data-stat="min">-</span></div>
+          <div><span class="cs-label">Tertinggi</span><span class="cs-val" data-stat="max">-</span></div>
+          <div><span class="cs-label">Rata-rata</span><span class="cs-val" data-stat="avg">-</span></div>
+          <div><span class="cs-label">Jumlah titik</span><span class="cs-val" data-stat="count">-</span></div>
+        </div>
+        <div class="chart-wrap">
+          <div id="chart" class="chart" aria-label="Grafik elevasi muka air"></div>
+          <div class="chart-empty" id="chart-empty" hidden>Belum ada data pada rentang ini.</div>
+          <div class="chart-tip" id="chart-tip" hidden></div>
+        </div>
+        <p class="help chart-help">{{icon "info"}} Arahkan kursor ke grafik untuk melihat nilai. Tarik mendatar untuk memperbesar, klik dua kali untuk kembali. <span id="bucket-note"></span></p>
+      </div>
+
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Tabel Riwayat</h3>
+            <p class="help">Data mentah sesuai rentang grafik, terbaru di atas. <span id="hist-total"></span></p>
+          </div>
+          <div class="btn-row">
+            <details class="dl-menu" id="dl-menu">
+              <summary class="btn btn-primary btn-sm">{{icon "download"}} Unduh Data {{icon "down"}}</summary>
+              <div class="dl-pop">
+                <a id="exp-pdf" href="#" download><span class="dl-ic dl-pdf">PDF</span><span><strong>Laporan PDF</strong><small>Dengan logo, grafik, dan ringkasan</small></span></a>
+                <a id="exp-pdf-view" href="#"><span class="dl-ic dl-pdf">PDF</span><span><strong>Lihat Laporan PDF</strong><small>Dibuka di tab browser, termasuk kop surat</small></span></a>
+                <a id="exp-xlsx" href="#" download><span class="dl-ic dl-xls">XLS</span><span><strong>Excel</strong><small>Data lengkap untuk diolah</small></span></a>
+                <a id="exp-csv" href="#" download><span class="dl-ic dl-csv">CSV</span><span><strong>CSV</strong><small>Teks sederhana, bisa dibuka di aplikasi apa saja</small></span></a>
+                {{if .User.IsAdmin}}<a class="dl-set" href="/pengaturan?bagian=unduhan">{{icon "sliders"}} Atur format unduhan</a>{{end}}
+              </div>
+            </details>
+          </div>
+        </div>
+        <div class="table-wrap table-scroll">
+          <table class="table" id="hist-table">
+            <thead><tr>
+              <th>Waktu (WIB)</th><th class="num">Elevasi (m)</th><th class="num">Jarak sensor (m)</th>
+              <th class="num">Baterai (V)</th><th class="num">Sinyal (%)</th>
+              {{if $s.IsGate}}<th class="num">Posisi pintu (%)</th>{{end}}
+            </tr></thead>
+            <tbody id="hist-body"><tr><td colspan="6" class="muted center">Memuat data...</td></tr></tbody>
+          </table>
+        </div>
+        <div class="pager" id="hist-pager" hidden>
+          <button class="btn btn-ghost btn-sm" type="button" id="hist-prev">{{icon "left"}} Sebelumnya</button>
+          <span class="pager-info" id="hist-info"></span>
+          <button class="btn btn-ghost btn-sm" type="button" id="hist-next">Berikutnya {{icon "right"}}</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PINTU AIR ============ -->
+    {{if $s.IsGate}}
+    <section class="tab-panel" data-panel="pintu" {{if ne $d.Tab "pintu"}}hidden{{end}}>
+      <div class="gate-grid">
+        <div class="card gate3d-card">
+          <div class="card-head">
+            <div>
+              <h3>Model Pintu Air 3D</h3>
+              <p class="help">Geser model untuk memutar. Tinggi daun pintu mengikuti posisi aktual dari PLC.</p>
+            </div>
+            <button class="btn btn-ghost btn-sm" type="button" id="g3d-reset">{{icon "refresh"}} Tampilan awal</button>
+          </div>
+          <div class="g3d" id="g3d" aria-label="Model tiga dimensi pintu air">
+            <div class="g3d-scene" id="g3d-scene">
+              <div class="g3d-world" id="g3d-world">
+                <!-- dasar saluran -->
+                <div class="box floor" data-box="floor"></div>
+                <div class="box wall wall-l" data-box="wall-l"></div>
+                <div class="box wall wall-r" data-box="wall-r"></div>
+                <!-- air hulu & hilir -->
+                <div class="box water water-up" data-box="water-up"></div>
+                <div class="box water water-down" data-box="water-down"></div>
+                <!-- rangka pintu -->
+                <div class="box post post-l" data-box="post-l"></div>
+                <div class="box post post-r" data-box="post-r"></div>
+                <div class="box beam" data-box="beam"></div>
+                <div class="box motor" data-box="motor"></div>
+                <div class="box stem" data-box="stem"></div>
+                <!-- daun pintu (bergerak) -->
+                <div class="box leaf" data-box="leaf"></div>
+              </div>
+            </div>
+            <div class="g3d-hud">
+              <span>Bukaan <strong data-gate="position">-</strong></span>
+              <span data-gate="moving"></span>
+            </div>
+            <div class="g3d-labels"><span>Hulu</span><span>Hilir</span></div>
+          </div>
+          <p class="help">Ilustrasi, tidak berskala. Aliran air ditampilkan lebih deras saat pintu terbuka lebih lebar.</p>
+        </div>
+
+        <div class="card gate-ctl">
+          <div class="card-head"><div><h3>Kendali Pintu</h3><p class="help">Perintah dikirim ke PLC. PLC tetap memeriksa keamanan sebelum menjalankan.</p></div></div>
+
+          <div class="ctl-block">
+            <span class="label">Mode operasi</span>
+            <div class="seg seg-lg" role="group" aria-label="Mode operasi">
+              <button type="button" class="seg-btn" data-mode="AUTO">AUTO</button>
+              <button type="button" class="seg-btn" data-mode="REMOTE">REMOTE</button>
+            </div>
+            <p class="help" id="mode-help">AUTO: pintu diatur PLC sesuai batas elevasi. REMOTE: pintu digerakkan dari web. LOCAL hanya bisa dipilih dari panel di lapangan.</p>
+          </div>
+
+          <dl class="kv">
+            <div><dt>Mode saat ini</dt><dd data-gate="mode">-</dd></div>
+            <div><dt>Status pintu</dt><dd data-gate="status">-</dd></div>
+            <div><dt>Gerak motor</dt><dd data-gate="motor">-</dd></div>
+            <div><dt>Limit buka / tutup</dt><dd data-gate="limits">-</dd></div>
+            <div><dt>Kesiapan PLC</dt><dd data-gate="interlock">-</dd></div>
+          </dl>
+
+          <div class="lock-note" id="lock-note" hidden>{{icon "info"}}<span></span></div>
+
+          <div class="ctl-block">
+            <label class="label" for="target">Posisi target</label>
+            <div class="target-row">
+              <input type="range" id="target-range" min="{{inputF $s.GateMin}}" max="{{inputF $s.GateMax}}" step="1" value="0" aria-label="Geser posisi target">
+              <div class="input-unit"><input type="number" id="target" min="{{inputF $s.GateMin}}" max="{{inputF $s.GateMax}}" step="1" value="0"><span>%</span></div>
+              <button class="btn btn-primary" type="button" data-cmd="SET_POSITION">Atur Posisi</button>
+            </div>
+            <p class="help">Batas bukaan stasiun ini {{num $s.GateMin 0}}% sampai {{num $s.GateMax 0}}%.</p>
+          </div>
+
+          <div class="ctl-buttons">
+            <button class="btn btn-ctl btn-open" type="button" data-cmd="OPEN">{{icon "up"}} Buka</button>
+            <button class="btn btn-ctl btn-close" type="button" data-cmd="CLOSE">{{icon "down"}} Tutup</button>
+            <button class="btn btn-ctl btn-stop" type="button" data-cmd="STOP">{{icon "stop"}} Stop</button>
+          </div>
+          <p class="help">Buka dan Tutup menggerakkan pintu sampai batas penuh. Stop selalu bisa ditekan selama stasiun online.</p>
+
+          <div class="auto-sp">
+            <span class="label">Setpoint mode AUTO</span>
+            <dl class="kv kv-compact">
+              <div><dt>Batas atas elevasi</dt><dd>{{numP $s.AutoSPHigh 2}} m</dd></div>
+              <div><dt>Batas bawah elevasi</dt><dd>{{numP $s.AutoSPLow 2}} m</dd></div>
+              <div><dt>Konfirmasi PLC</dt><dd data-gate="applied">-</dd></div>
+            </dl>
+            <p class="help">Di atas batas atas, PLC membuka pintu bertahap. Di bawah batas bawah, PLC menutup bertahap.{{if .User.IsAdmin}} <a href="/stasiun/{{$s.ID}}#pintu">Ubah setpoint</a>{{end}}</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><div><h3>Riwayat Perintah</h3><p class="help">10 perintah terakhir untuk stasiun ini. Status diperbarui otomatis saat PLC membalas.</p></div></div>
+        <div class="table-wrap">
+          <table class="table table-stack">
+            <thead><tr><th>Waktu (WIB)</th><th>Perintah</th><th>Oleh</th><th>Status</th></tr></thead>
+            <tbody id="cmd-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+    {{end}}
+
+    <!-- ============ KALIBRASI ============ -->
+    <section class="tab-panel" data-panel="kalibrasi" {{if ne $d.Tab "kalibrasi"}}hidden{{end}}>
+      <div class="calib-grid">
+        <div class="card calib-vis-card">
+          <div class="card-head"><div><h3>Kalibrasi Sensor</h3><p class="help">Ubah tinggi sensor atau koreksi di bawah gambar untuk melihat pratinjau elevasi sebelum disimpan.</p></div></div>
+          <form method="post" action="/monitoring/{{$s.Code}}/kalibrasi" class="form calib-inline" id="calib-form" data-confirm="Simpan kalibrasi baru? Elevasi selanjutnya akan dihitung dengan nilai ini.">
+            <input type="hidden" name="_csrf" value="{{.CSRF}}">
+            <input type="hidden" name="method" id="c-method" value="manual">
+          <figure class="calib-vis" id="calib-vis">
+            <svg viewBox="0 0 492 300" role="img" aria-label="Diagram 2D penampang sensor, jarak bacaan, muka air, dan elevasi terhadap dasar saluran. Skala mengikuti nilai meter sebenarnya.">
+              <defs>
+                <linearGradient id="cv-water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="cv-w1"/><stop offset="1" class="cv-w2"/></linearGradient>
+                <linearGradient id="cv-beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5aa2ff" stop-opacity=".5"/><stop offset="1" stop-color="#5aa2ff" stop-opacity=".07"/></linearGradient>
+                <clipPath id="cv-clip"><path id="cv-clip-p" d="M142 176 V196 Q142 240 186 240 H328 Q372 240 372 196 V176 Z"/></clipPath>
+                <marker id="cv-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#5b6b82"/></marker>
+                <marker id="cv-arrow-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2f73e0"/></marker>
+              </defs>
+              <!-- Air: permukaan bergelombang sejajar elevasi terkalibrasi (digeser JS, skala meter asli) -->
+              <g class="cv-water" clip-path="url(#cv-clip)">
+                <g id="cv-surface" transform="translate(0 180)">
+                  <path class="cv-wave-back" d="M110 0 Q125 -5 140 0 T170 0 T200 0 T230 0 T260 0 T290 0 T320 0 T350 0 T380 0 T410 0 V300 H110 Z" fill="url(#cv-water)"/>
+                  <path class="cv-wave-front" d="M102 2 Q120 -4 138 2 T174 2 T210 2 T246 2 T282 2 T318 2 T354 2 T390 2 T426 2 V300 H102 Z" fill="url(#cv-water)"/>
+                  <path class="cv-surface-line" d="M102 2 Q120 -4 138 2 T174 2 T210 2 T246 2 T282 2 T318 2 T354 2 T390 2 T426 2"/>
+                </g>
+              </g>
+              <text class="cv-cap cv-surface-label" id="cv-t-surface" x="152" y="196">muka air</text>
+              <!-- Saluran penampang U + garis datum dasar. Tiang sensor berdiri di tepi atas bank kanan. -->
+              <path class="cv-wall" id="cv-wall-p" d="M122 176 H142 V196 Q142 240 186 240 H328 Q372 240 372 196 V176 H392 V256 H122 Z"/>
+              <path class="cv-ground" id="cv-ground-l" d="M72 240 H420"/>
+              <text class="cv-cap cv-datum" id="cv-datum-t" x="392" y="258" text-anchor="end">DASAR SALURAN · ELEVASI 0,00 m</text>
+              <!-- Garis putus-putus: permukaan bacaan mentah, hanya muncul bila koreksi menggeser elevasi -->
+              <path id="cv-raw-line" class="cv-raw-line" d=""/>
+              <g id="cv-beam-g">
+                <polygon id="cv-cone" points="248,132 266,132 287,180 227,180" fill="url(#cv-beam)"/>
+                <path id="cv-beam-line" class="cv-beam-line" d="M257 132 V180"/>
+              </g>
+              <g id="cv-ripples" transform="translate(257 182)">
+                <ellipse class="cv-ripple" cx="0" cy="0" rx="26" ry="4"/>
+                <ellipse class="cv-ripple cv-ripple-2" cx="0" cy="0" rx="26" ry="4"/>
+              </g>
+              <!-- Tiang + lengan + panel + kotak kontrol: POSISI TETAP, tidak bergerak mengikuti nilai.
+                   Kotak kontrol di samping tiang (x=406) supaya tiang terlihat utuh dari panel sampai bank. -->
+              <path class="cv-arm" id="cv-mast" d="M382 190 V46"/>
+              <path class="cv-arm" id="cv-arm-h" d="M382 102 H271"/>
+              <path class="cv-arm cv-brace" id="cv-brace" d="M382 68 L330 102"/>
+              <g id="cv-panel" transform="translate(382 38) rotate(-16)">
+                <rect class="cv-panel" x="-36" y="-10" width="72" height="20" rx="3"/>
+                <path class="cv-panel-grid" d="M-18 -10 V10 M0 -10 V10 M18 -10 V10 M-36 0 H36"/>
+              </g>
+              <path id="cv-cable" class="cv-cable" d="M257 98 C300 84 360 104 398 134"/>
+              <g id="cv-box" transform="translate(406 150)">
+                <path class="cv-box-link" d="M-24 0 H-14"/>
+                <rect class="cv-sensor" x="-14" y="-18" width="28" height="38" rx="4"/>
+                <circle class="cv-led" cx="0" cy="-8" r="2.2"/>
+                <path class="cv-panel-grid" d="M-14 4 H14"/>
+              </g>
+              <!-- Sensor ultrasonik di tengah sungai: bodi silinder, cone pemancar bawah, bracket ke lengan (tetap) -->
+              <g id="cv-sensor-g" transform="translate(257 132)">
+                <rect class="cv-sensor" x="-10" y="-34" width="20" height="8" rx="3"/>
+                <rect class="cv-sensor" x="-14" y="-28" width="28" height="20" rx="4"/>
+                <polygon class="cv-sensor" points="-14,-9 14,-9 9,0 -9,0"/>
+                <ellipse class="cv-face" cx="0" cy="0" rx="9" ry="2.4"/>
+                <circle class="cv-led" cx="8" cy="-22" r="2"/>
+                <text class="cv-tag" x="-20" y="-18" text-anchor="end">SENSOR</text>
+              </g>
+              <g class="cv-dim">
+                <path id="cv-d-dist" d="M108 132 V180" marker-start="url(#cv-arrow)" marker-end="url(#cv-arrow)"/><path id="cv-d-dist-t" d="M102 132 H114 M102 180 H114"/>
+                <path id="cv-d-elev" class="cv-dim-elev" d="M108 180 V240" marker-start="url(#cv-arrow-b)" marker-end="url(#cv-arrow-b)"/><path id="cv-d-elev-t" class="cv-dim-elev" d="M102 240 H114"/>
+                <path id="cv-d-height" d="M438 132 V240" marker-start="url(#cv-arrow)" marker-end="url(#cv-arrow)"/><path id="cv-d-height-t" d="M432 132 H444 M432 240 H444"/>
+              </g>
+              <g id="cv-ticks" class="cv-ticks"></g>
+              <text class="cv-val" id="cv-t-dist" x="96" y="120" text-anchor="end">- m</text>
+              <text class="cv-cap" id="cv-c-dist" x="96" y="133" text-anchor="end">jarak bacaan</text>
+              <text class="cv-val cv-val-elev" id="cv-t-elev" x="96" y="219" text-anchor="end">- m</text>
+              <text class="cv-cap" id="cv-c-elev" x="96" y="232" text-anchor="end">elevasi</text>
+              <text class="cv-val" id="cv-t-height" x="446" y="186">{{numP $s.SensorHeight 2}} m</text>
+              <text class="cv-cap" id="cv-c-height" x="446" y="199">tinggi sensor</text>
+              <text class="cv-cap" id="cv-c-height2" x="446" y="211">ke dasar</text>
+            </svg>
+          </figure>
+          <div class="calc-steps calib-adjustments">
+            <div><label for="c-height">Tinggi sensor ke dasar</label><div class="input-unit"><input name="sensor_height" id="c-height" inputmode="decimal" value="{{inputF $s.SensorHeight}}" required><span>m</span></div></div>
+            <div class="op">&minus;</div>
+            <div><span class="calc-label">Jarak bacaan sensor</span><div class="calc-reading"><span class="mono" data-live="distance">{{numP $v.Distance 3}}</span> m</div></div>
+            <div class="op">+</div>
+            <div><label for="c-cm">Koreksi elevasi</label><div class="stepper"><button type="button" class="btn btn-ghost" data-step="-1" aria-label="Kurangi 1 cm">&minus;</button><div class="input-unit"><input name="level_offset_cm" id="c-cm" inputmode="decimal" value="{{inputCM $s.LevelOffset}}" required><span>cm</span></div><button type="button" class="btn btn-ghost" data-step="1" aria-label="Tambah 1 cm">+</button></div></div>
+            <div class="op">=</div>
+            <div class="calc-result"><span class="calc-label">Elevasi setelah kalibrasi</span><div class="calc-reading mono" id="c-after">-</div><small class="muted">Saat ini <span id="c-now">{{numP $v.Elevation 3}} m</span></small></div>
+          </div>
+            <label class="check"><input type="checkbox" id="c-use-reference"><span>Kalibrasi dari papan duga<small class="help">Masukkan tinggi muka air yang terbaca pada penggaris ukur di lapangan. Koreksi dihitung otomatis. Contoh: sensor 3,02 m dan papan duga 3,10 m menghasilkan koreksi +8 cm.</small></span></label>
+            <div id="c-reference-field" hidden>
+              <label class="field">
+                <span class="label">Bacaan papan duga saat ini (m)</span>
+                <div class="input-unit"><input name="reference" id="c-ref" inputmode="decimal" placeholder="contoh 1,25" disabled><span>m</span></div>
+                <span class="help">Gunakan titik nol elevasi yang sama dan ambil bacaan bersamaan dengan data sensor terbaru.</span>
+              </label>
+            </div>
+            <label class="field">
+              <span class="label">Catatan (opsional)</span>
+              <input name="note" maxlength="300" placeholder="contoh: dicek dengan papan duga oleh tim lapangan">
+            </label>
+            {{if .User.IsAdmin}}
+            <label class="check"><input type="checkbox" name="recompute" value="1">
+              <span>Hitung ulang seluruh data riwayat dengan nilai baru<small class="help">Grafik dan tabel lama akan ikut berubah.</small></span></label>
+            {{end}}
+            <button class="btn btn-primary" type="submit">{{icon "check"}} Simpan Kalibrasi</button>
+          </form>
+        </div>
+        <div class="card calib-history-card">
+          <div class="card-head"><div><h3>Riwayat Kalibrasi</h3><p class="help">20 perubahan terakhir.</p></div></div>
+          <div class="calib-history-list">
+            {{range $d.Calibrations}}
+            <article class="calib-history-item">
+              <div class="calib-history-head"><strong>{{.UserName}}</strong><span class="muted">{{fmtTime .CreatedAt}} WIB</span></div>
+              <dl class="calib-history-values">
+                <div><dt>Tinggi sensor</dt><dd>{{num .OldSensorHeight 3}} &rarr; {{num .NewSensorHeight 3}} m</dd></div>
+                <div><dt>Koreksi</dt><dd>{{offsetCM .OldOffset}} &rarr; {{offsetCM .NewOffset}}</dd></div>
+                {{if .ReferenceLevel}}<div><dt>Papan duga</dt><dd>{{numP .ReferenceLevel 3}} m</dd></div>{{end}}
+              </dl>
+              {{if .Note}}<p class="calib-history-note">{{.Note}}</p>{{end}}
+            </article>
+            {{else}}
+            <div class="empty-inline">{{icon "clock"}} Belum pernah dikalibrasi.</div>
+            {{end}}
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+<script type="application/json" id="page-data">{{json (dict "station" $v "code" $s.Code "isGate" $s.IsGate "sensorHeight" $s.SensorHeight "offset" $s.LevelOffset "commands" $d.Commands "tab" $d.Tab)}}</script>
+{{end}}

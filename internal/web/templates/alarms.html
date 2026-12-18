@@ -1,0 +1,56 @@
+{{define "content"}}
+{{$d := .Data}}
+<div class="page" id="alarm-page">
+  <form class="toolbar" method="get" action="/alarm">
+    <label class="field-inline">
+      <span class="label">Stasiun</span>
+      <select name="stasiun" data-autosubmit>
+        <option value="">Semua stasiun</option>
+        {{range $d.Stations}}<option value="{{.Code}}" {{if eq .Code $d.Filter}}selected{{end}}>{{.Name}} ({{.Code}})</option>{{end}}
+      </select>
+    </label>
+    <noscript><button class="btn btn-ghost btn-sm" type="submit">Saring</button></noscript>
+    <p class="help">Alarm tertutup otomatis saat kondisi kembali normal. Halaman ini diperbarui sendiri saat ada alarm baru.</p>
+  </form>
+
+  <section class="card">
+    <div class="card-head"><div><h3>Alarm Aktif <span class="count-pill">{{len $d.Active}}</span></h3>
+      <p class="help">Kondisi yang masih terjadi saat ini.</p></div></div>
+    {{if $d.Active}}
+    <ul class="alarm-list">
+      {{range $d.Active}}
+      <li class="alarm-item sev-{{.Severity}}">
+        <span class="badge badge-{{.Severity}}">{{severityLabel .Severity}}</span>
+        <div class="alarm-body">
+          <strong>{{.Message}}</strong>
+          <span class="muted"><a href="/monitoring/{{.StationCode}}">{{.StationName}}</a> &middot; {{.StationCode}} &middot; sejak {{fmtTime .TriggeredAt}}{{if .Value}} &middot; nilai {{numP .Value 2}} m{{end}}</span>
+        </div>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <div class="empty-inline">{{icon "check"}} Tidak ada alarm aktif. Semua stasiun dalam kondisi normal.</div>
+    {{end}}
+  </section>
+
+  <section class="card">
+    <div class="card-head"><div><h3>Riwayat Alarm</h3><p class="help">Alarm yang sudah selesai, terbaru di atas. Total {{$d.Total}} catatan.</p></div></div>
+    <div class="table-wrap">
+      <table class="table table-stack">
+        <thead><tr><th>Mulai (WIB)</th><th>Selesai (WIB)</th><th>Stasiun</th><th>Tingkat</th><th>Keterangan</th></tr></thead>
+        <tbody>
+          {{range $d.History}}
+          <tr><td>{{fmtTime .TriggeredAt}}</td><td>{{fmtTimeP .ClearedAt}}</td>
+            <td><a href="/monitoring/{{.StationCode}}">{{.StationName}}</a></td>
+            <td><span class="badge badge-{{.Severity}}">{{severityLabel .Severity}}</span></td>
+            <td>{{.Message}}</td></tr>
+          {{else}}
+          <tr><td colspan="5" class="muted center">Belum ada riwayat alarm.</td></tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{template "pager" (dict "Page" $d.Page "Pages" $d.Pages "Base" (printf "/alarm?stasiun=%s&" $d.Filter))}}
+  </section>
+</div>
+{{end}}

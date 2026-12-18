@@ -1,0 +1,33 @@
+{{define "content"}}
+<div class="page">
+  <div class="toolbar">
+    <p class="help">Daftar semua stasiun. Stasiun nonaktif tidak tampil di peta dan monitoring, tetapi datanya tetap tersimpan.</p>
+    <a class="btn btn-primary" href="/stasiun/baru">{{icon "plus"}} Tambah Stasiun</a>
+  </div>
+  <section class="card">
+    <div class="table-wrap">
+      <table class="table table-stack">
+        <thead><tr><th>Kode</th><th>Nama</th><th>Jenis</th><th>Lokasi</th><th>Status</th><th>Batas siaga</th><th></th></tr></thead>
+        <tbody>
+          {{range .Data}}
+          <tr class="{{if not .S.IsActive}}row-muted{{end}}">
+            <td class="mono">{{.S.Code}}</td>
+            <td><strong>{{.S.Name}}</strong></td>
+            <td>{{.S.KindLabel}}</td>
+            <td>{{if .S.Location}}{{.S.Location}}{{else}}<span class="muted">-</span>{{end}}</td>
+            <td>{{if not .S.IsActive}}<span class="badge badge-offline">Nonaktif</span>{{else}}{{template "statusBadge" .View}}{{end}}</td>
+            <td>{{if .S.AlertEnabled}}Aktif{{else}}<span class="muted">Tidak dipakai</span>{{end}}</td>
+            <td class="actions">
+              {{if .S.IsActive}}<a class="btn btn-ghost btn-sm" href="/monitoring/{{.S.Code}}">{{icon "activity"}} Monitoring</a>{{end}}
+              <a class="btn btn-ghost btn-sm" href="/stasiun/{{.S.ID}}">{{icon "edit"}} Ubah</a>
+            </td>
+          </tr>
+          {{else}}
+          <tr><td colspan="7"><div class="empty-inline">{{icon "pin"}} Belum ada stasiun. Klik Tambah Stasiun untuk memulai.</div></td></tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{{end}}

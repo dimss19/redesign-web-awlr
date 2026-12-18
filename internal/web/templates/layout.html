@@ -1,0 +1,110 @@
+{{define "head"}}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} - {{.Brand.Name}}</title>
+<link rel="icon" href="{{.Brand.FaviconURL}}" type="image/png">
+<link rel="stylesheet" href="/static/vendor/leaflet.css?v={{.AssetV}}">
+<link rel="stylesheet" href="/static/vendor/uPlot.min.css?v={{.AssetV}}">
+<link rel="stylesheet" href="/static/css/app.css?v={{.AssetV}}">
+<script src="/static/js/theme.js?v={{.AssetV}}"></script>
+{{end}}
+
+{{define "bare"}}<!doctype html>
+<html lang="id">
+<head>{{template "head" .}}</head>
+<body class="bare">
+{{template "content" .}}
+</body>
+</html>{{end}}
+
+{{define "layout"}}<!doctype html>
+<html lang="id">
+<head>{{template "head" .}}</head>
+<body data-csrf="{{.CSRF}}" data-role="{{.User.Role}}">
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/" aria-label="Beranda {{.Brand.Name}}">
+      {{template "logo" .Brand}}
+      {{template "brandText" .Brand}}
+    </a>
+    {{if eq .Active "peta"}}
+    <div class="topbar-spacer"></div>
+    {{else}}
+    <nav class="nav" aria-label="Menu utama">
+      <a href="/" class="{{if eq .Active "peta"}}active{{end}}">Peta Stasiun</a>
+      <a href="/monitoring" class="{{if eq .Active "monitoring"}}active{{end}}">Monitoring</a>
+      <a href="/alarm" class="{{if eq .Active "alarm"}}active{{end}}">Alarm<span class="nav-count" id="alarm-count" {{if not .AlarmCount}}hidden{{end}} title="Jumlah alarm yang masih aktif">{{.AlarmCount}}</span></a>
+    </nav>
+    {{end}}
+    <div class="topbar-right">
+      <button class="theme-btn" type="button" data-theme-toggle title="Ganti mode terang / gelap" aria-label="Ganti mode terang atau gelap"><span class="i-moon">{{icon "moon"}}</span><span class="i-sun">{{icon "sun"}}</span></button>
+      <span class="clock" id="clock" title="Waktu ditampilkan dalam WIB (UTC+7)">--.--.-- WIB</span>
+      <details class="user-menu" id="user-menu">
+        <summary class="avatar" title="{{.User.Name}}" aria-label="Menu akun">{{initial .User.Name}}</summary>
+        <div class="user-pop">
+          <div class="user-pop-head"><strong>{{.User.Name}}</strong><small class="mono">{{.User.Username}}</small></div>
+          {{if .User.IsAdmin}}
+          <a href="/stasiun" class="{{if eq .Active "stasiun"}}active{{end}}">{{icon "pin"}}Kelola Stasiun</a>
+          <a href="/pengguna" class="{{if eq .Active "pengguna"}}active{{end}}">{{icon "users"}}Pengguna</a>
+          <a href="/pengaturan" class="{{if eq .Active "pengaturan"}}active{{end}}">{{icon "sliders"}}Pengaturan</a>
+          <a href="/log-aktivitas" class="{{if eq .Active "log"}}active{{end}}">{{icon "file"}}Log Aktivitas</a>
+          <div class="user-pop-sep"></div>
+          {{end}}
+          <a href="/akun" class="{{if eq .Active "akun"}}active{{end}}">{{icon "user"}}Akun Saya</a>
+          <form method="post" action="/logout">
+            <input type="hidden" name="_csrf" value="{{.CSRF}}">
+            <button type="submit">{{icon "logout"}}Keluar</button>
+          </form>
+        </div>
+      </details>
+    </div>
+  </div>
+</header>
+
+{{if .Flash}}<div class="flash flash-ok" role="status">{{icon "check"}}<span>{{.Flash}}</span><button type="button" class="flash-close" aria-label="Tutup">{{icon "x"}}</button></div>{{end}}
+{{if .FlashError}}<div class="flash flash-err" role="alert">{{icon "alert"}}<span>{{.FlashError}}</span><button type="button" class="flash-close" aria-label="Tutup">{{icon "x"}}</button></div>{{end}}
+
+{{if eq .Active "peta"}}
+<main class="content-full">{{template "content" .}}</main>
+{{else}}
+<main class="content">
+  {{if ne .Active "monitoring"}}<h1 class="page-title">{{.Title}}</h1>{{end}}
+  {{template "content" .}}
+</main>
+{{end}}
+
+<div class="conn-banner" id="conn-banner" hidden>{{icon "alert"}}<span>Koneksi data langsung terputus. Mencoba menyambung kembali...</span></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<dialog class="modal" id="confirm-dialog">
+  <form method="dialog">
+    <h2 id="confirm-title">Konfirmasi</h2>
+    <p id="confirm-text"></p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" value="cancel" type="submit">Batal</button>
+      <button class="btn btn-primary" value="ok" type="submit" id="confirm-ok">Ya, lanjutkan</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="/static/js/app.js?v={{.AssetV}}"></script>
+{{range .Scripts}}<script src="/static/{{.}}?v={{$.AssetV}}"></script>
+{{end}}
+</body>
+</html>{{end}}
+
+{{define "statusBadge"}}{{if .Online}}<span class="badge badge-online" data-status>Online</span>{{else}}<span class="badge badge-offline" data-status>Offline</span>{{end}}{{end}}
+
+{{define "alertBadge"}}{{if .Thresholds}}<span class="badge badge-{{if .Alert}}{{.Alert}}{{else}}normal{{end}}" data-alert>{{.AlertLabel}}</span>{{end}}{{end}}
+
+{{define "pager"}}{{if gt .Pages 1}}
+<nav class="pager" aria-label="Halaman">
+  {{if gt .Page 1}}<a class="btn btn-ghost btn-sm" href="{{.Base}}hal={{sub .Page 1}}">{{icon "left"}} Sebelumnya</a>{{else}}<span class="btn btn-ghost btn-sm" aria-disabled="true">{{icon "left"}} Sebelumnya</span>{{end}}
+  <span class="pager-info">Halaman {{.Page}} dari {{.Pages}}</span>
+  {{if lt .Page .Pages}}<a class="btn btn-ghost btn-sm" href="{{.Base}}hal={{add .Page 1}}">Berikutnya {{icon "right"}}</a>{{else}}<span class="btn btn-ghost btn-sm" aria-disabled="true">Berikutnya {{icon "right"}}</span>{{end}}
+</nav>{{end}}{{end}}
+
+
+{{define "logo"}}{{if .IsMono}}<span class="brand-mark" role="img" aria-label="Logo {{.Name}}" style="--logo:url('{{.LogoURL}}')"></span>{{else}}<img class="brand-mark brand-img" src="{{.LogoURL}}" alt="Logo {{.Name}}">{{end}}{{end}}
+
+{{define "brandText"}}<span class="brand-text"><strong>{{.Head}}{{with .Tail}} <span>{{.}}</span>{{end}}</strong>{{with .Tagline}}<small>{{.}}</small>{{end}}</span>{{end}}

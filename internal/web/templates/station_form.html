@@ -1,0 +1,153 @@
+{{define "content"}}
+{{$f := .Data}}{{$s := $f.S}}{{$e := $f.Errors}}
+<div class="page">
+  <a class="back" href="/stasiun">{{icon "left"}} Kembali ke daftar stasiun</a>
+  <form method="post" class="form form-wide form-split" id="station-form" novalidate>
+    <input type="hidden" name="_csrf" value="{{.CSRF}}">
+   <div class="split-col">
+    <section class="card">
+      <div class="card-head"><div><h3>Identitas Stasiun</h3><p class="help">Kode dipakai perangkat untuk mengirim data lewat MQTT, jadi harus sama persis dengan pengaturan di perangkat.</p></div></div>
+      <div class="field-row">
+        <label class="field {{if index $e "code"}}has-error{{end}}">
+          <span class="label">Kode stasiun</span>
+          <input name="code" value="{{$s.Code}}" maxlength="32" required class="mono" id="f-code" placeholder="contoh AWLR-KDR-01">
+          <span class="help">{{with index $e "code"}}<span class="err">{{.}}</span>{{else}}Topik data: <span class="mono" id="topic-preview">{{$f.Prefix}}/{{if $s.Code}}{{$s.Code}}{{else}}KODE{{end}}/tele</span>{{end}}</span>
+        </label>
+        <label class="field {{if index $e "name"}}has-error{{end}}">
+          <span class="label">Nama stasiun</span>
+          <input name="name" value="{{$s.Name}}" maxlength="100" required placeholder="contoh AWLR Siman 2">
+          {{with index $e "name"}}<span class="help err">{{.}}</span>{{else}}<span class="help">Nama yang tampil di peta dan monitoring.</span>{{end}}
+        </label>
+      </div>
+      <div class="field">
+        <span class="label">Jenis stasiun</span>
+        <div class="radio-cards">
+          <label class="radio-card"><input type="radio" name="kind" value="awlr" {{if ne $s.Kind "gate"}}checked{{end}}>
+            <span><strong>AWLR Monitoring</strong><small>Hanya memantau elevasi muka air.</small></span></label>
+          <label class="radio-card"><input type="radio" name="kind" value="gate" {{if eq $s.Kind "gate"}}checked{{end}}>
+            <span><strong>AWLR Pintu Otomatis</strong><small>Memantau elevasi dan mengendalikan pintu air lewat PLC.</small></span></label>
+        </div>
+        {{with index $e "kind"}}<span class="help err">{{.}}</span>{{end}}
+      </div>
+      <label class="field {{if index $e "location"}}has-error{{end}}">
+        <span class="label">Keterangan lokasi (opsional)</span>
+        <input name="location" value="{{$s.Location}}" maxlength="200" placeholder="contoh Saluran Siman, Kediri">
+        {{with index $e "location"}}<span class="help err">{{.}}</span>{{else}}<span class="help">Nama daerah, saluran, atau patokan agar mudah dikenali.</span>{{end}}
+      </label>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><div><h3>Titik Lokasi</h3><p class="help">Tempel koordinat atau link Google Maps. Titik ini dipakai untuk penanda di peta.</p></div></div>
+      <label class="field {{if index $e "coord"}}has-error{{end}}">
+        <span class="label">Titik koordinat atau link Google Maps</span>
+        <input name="coord" id="f-coord" value="{{$f.Coord}}" placeholder="-7.785600, 112.038300  atau  https://maps.app.goo.gl/..." autocomplete="off" required>
+        {{with index $e "coord"}}<span class="help err">{{.}}</span>{{else}}<span class="help">Di Google Maps: klik kanan titik lalu klik angka koordinat untuk menyalin, atau pilih Bagikan lalu Salin link.</span>{{end}}
+      </label>
+      <p class="coord-read" id="coord-read" hidden></p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><div><h3>Sensor</h3><p class="help">Elevasi = Tinggi sensor ke dasar - Jarak bacaan sensor, lalu ditambah koreksi (cm) bila perlu.</p></div></div>
+      {{if $f.IsNew}}
+      <div class="field-row">
+        <label class="field {{if index $e "sensor_height"}}has-error{{end}}">
+          <span class="label">Tinggi sensor ke dasar (m)</span>
+          <div class="input-unit"><input name="sensor_height" value="{{if $s.SensorHeight}}{{inputF $s.SensorHeight}}{{end}}" inputmode="decimal" required placeholder="contoh 5"><span>m</span></div>
+          {{with index $e "sensor_height"}}<span class="help err">{{.}}</span>{{else}}<span class="help">Diukur dari muka sensor sampai dasar saluran.</span>{{end}}
+        </label>
+        <label class="field {{if index $e "level_offset_cm"}}has-error{{end}}">
+          <span class="label">Koreksi (cm, opsional)</span>
+          <div class="input-unit"><input name="level_offset_cm" value="{{if $s.LevelOffset}}{{inputCM $s.LevelOffset}}{{end}}" inputmode="decimal" placeholder="0"><span>cm</span></div>
+          {{with index $e "level_offset_cm"}}<span class="help err">{{.}}</span>{{else}}<span class="help">Selisih bacaan sensor dengan muka air sebenarnya, contoh 10 atau -10. Kosongkan bila belum tahu.</span>{{end}}
+        </label>
+      </div>
+      {{else}}
+      <dl class="kv kv-compact">
+        <div><dt>Tinggi sensor ke dasar</dt><dd><span class="mono">{{num $s.SensorHeight 3}}</span> m</dd></div>
+        <div><dt>Koreksi</dt><dd><span class="mono">{{offsetCM $s.LevelOffset}}</span></dd></div>
+      </dl>
+      <p class="help">Nilai sensor diubah lewat <a href="/monitoring/{{$s.Code}}?tab=kalibrasi">Kalibrasi Sensor</a> agar setiap perubahan tercatat di riwayat.</p>
+      {{end}}
+    </section>
+
+   </div>
+   <div class="split-col">
+    <section class="card">
+      <div class="card-head">
+        <div><h3>Batas Siaga Elevasi</h3><p class="help">Bila elevasi mencapai batas, stasiun berubah warna di peta dan alarm dibuat. Matikan bila tidak diperlukan.</p></div>
+        <label class="switch"><input type="checkbox" name="alert_enabled" value="1" id="f-alert" {{if $s.AlertEnabled}}checked{{end}}><span class="slider"></span><span class="switch-label">Pakai batas siaga</span></label>
+      </div>
+      {{with index $e "alert_enabled"}}<p class="help err">{{.}}</p>{{end}}
+      <div class="levels" id="levels" {{if not $s.AlertEnabled}}hidden{{end}}>
+        {{template "levelRow" (dict "key" "waspada" "label" "Waspada" "on" $s.WaspadaOn "val" $s.WaspadaLevel "err" (index $e "waspada_level") "hint" "Tingkat pertama, mulai perlu diperhatikan.")}}
+        {{template "levelRow" (dict "key" "siaga" "label" "Siaga" "on" $s.SiagaOn "val" $s.SiagaLevel "err" (index $e "siaga_level") "hint" "Lebih tinggi dari Waspada, perlu bersiap.")}}
+        {{template "levelRow" (dict "key" "awas" "label" "Awas" "on" $s.AwasOn "val" $s.AwasLevel "err" (index $e "awas_level") "hint" "Tingkat tertinggi, perlu tindakan segera.")}}
+        <p class="help">Setiap tingkat bisa dimatikan sendiri. Nilai harus naik berurutan: Waspada &lt; Siaga &lt; Awas.</p>
+      </div>
+    </section>
+
+    <section class="card" id="pintu" data-gate-only {{if ne $s.Kind "gate"}}hidden{{end}}>
+      <div class="card-head"><div><h3>Pengaturan Pintu Otomatis</h3><p class="help">Dikirim ke PLC saat disimpan. Konfirmasi dari PLC tampil di tab Pintu Air.</p></div></div>
+      <div class="field-row">
+        <label class="field {{if index $e "auto_sp_high"}}has-error{{end}}">
+          <span class="label">Batas atas elevasi mode AUTO (m)</span>
+          <div class="input-unit"><input name="auto_sp_high" value="{{inputNum $s.AutoSPHigh}}" inputmode="decimal"><span>m</span></div>
+          {{with index $e "auto_sp_high"}}<span class="help err">{{.}}</span>{{else}}<span class="help">Di atas nilai ini PLC membuka pintu bertahap.</span>{{end}}
+        </label>
+        <label class="field {{if index $e "auto_sp_low"}}has-error{{end}}">
+          <span class="label">Batas bawah elevasi mode AUTO (m)</span>
+          <div class="input-unit"><input name="auto_sp_low" value="{{inputNum $s.AutoSPLow}}" inputmode="decimal"><span>m</span></div>
+          {{with index $e "auto_sp_low"}}<span class="help err">{{.}}</span>{{else}}<span class="help">Di bawah nilai ini PLC menutup pintu bertahap.</span>{{end}}
+        </label>
+      </div>
+      <div class="field-row">
+        <label class="field {{if index $e "gate_min"}}has-error{{end}}">
+          <span class="label">Bukaan minimum (%)</span>
+          <div class="input-unit"><input name="gate_min" value="{{inputF $s.GateMin}}" inputmode="decimal"><span>%</span></div>
+          {{with index $e "gate_min"}}<span class="help err">{{.}}</span>{{else}}<span class="help">Pintu tidak akan ditutup lebih rendah dari nilai ini.</span>{{end}}
+        </label>
+        <label class="field {{if index $e "gate_max"}}has-error{{end}}">
+          <span class="label">Bukaan maksimum (%)</span>
+          <div class="input-unit"><input name="gate_max" value="{{inputF $s.GateMax}}" inputmode="decimal"><span>%</span></div>
+          {{with index $e "gate_max"}}<span class="help err">{{.}}</span>{{else}}<span class="help">Pintu tidak akan dibuka lebih tinggi dari nilai ini.</span>{{end}}
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <label class="switch"><input type="checkbox" name="is_active" value="1" {{if $s.IsActive}}checked{{end}}><span class="slider"></span>
+        <span class="switch-label">Stasiun aktif<small class="help">Bila dimatikan, stasiun disembunyikan dari peta dan monitoring, data baru dari perangkat diabaikan.</small></span></label>
+    </section>
+   </div>
+
+    <div class="form-actions">
+      <a class="btn btn-ghost" href="/stasiun">Batal</a>
+      <button class="btn btn-primary" type="submit">{{icon "check"}} {{if $f.IsNew}}Tambah Stasiun{{else}}Simpan Perubahan{{end}}</button>
+    </div>
+  </form>
+
+  {{if not $f.IsNew}}
+  <section class="card danger-zone">
+    <div class="card-head"><div><h3>Hapus Stasiun</h3><p class="help">Menghapus stasiun beserta seluruh riwayat data, kalibrasi, perintah, dan alarmnya. Tidak bisa dibatalkan. Bila hanya ingin menyembunyikan, matikan "Stasiun aktif".</p></div></div>
+    <form method="post" action="/stasiun/{{$s.ID}}/hapus" class="form form-inline" data-confirm="Hapus stasiun {{$s.Name}} dan seluruh datanya secara permanen?" data-danger>
+      <input type="hidden" name="_csrf" value="{{.CSRF}}">
+      <label class="field">
+        <span class="label">Ketik kode <span class="mono">{{$s.Code}}</span> untuk konfirmasi</span>
+        <input name="confirm_code" autocomplete="off" required class="mono">
+      </label>
+      <button class="btn btn-danger" type="submit">{{icon "trash"}} Hapus Permanen</button>
+    </form>
+  </section>
+  {{end}}
+</div>
+<script type="application/json" id="page-data">{{json (dict "isNew" $f.IsNew "prefix" $f.Prefix)}}</script>
+{{end}}
+
+{{define "levelRow"}}
+<div class="level-row {{if .err}}has-error{{end}}">
+  <label class="check"><input type="checkbox" name="{{.key}}_on" value="1" {{if .on}}checked{{end}} data-level-toggle="{{.key}}">
+    <span><span class="badge badge-{{.key}}">{{.label}}</span></span></label>
+  <div class="input-unit"><input name="{{.key}}_level" value="{{inputNum .val}}" inputmode="decimal" placeholder="elevasi" aria-label="Batas {{.label}} dalam meter" data-level-input="{{.key}}"><span>m</span></div>
+  <span class="help {{if .err}}err{{end}}">{{if .err}}{{.err}}{{else}}{{.hint}}{{end}}</span>
+</div>
+{{end}}

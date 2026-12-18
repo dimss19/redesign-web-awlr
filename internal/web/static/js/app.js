@@ -1,0 +1,235 @@
+/* Fungsi bersama semua halaman: realtime (SSE), format angka/waktu, dialog, toast. */
+(function () {
+  "use strict";
+  const body = document.body;
+  const csrf = body.dataset.csrf || "";
+  const listeners = {};
+  const nf = {};
+
+  function fmt(n, dec) {
+    if (n === null || n === undefined || Number.isNaN(n)) return "-";
+    const k = String(dec);
+    if (!nf[k]) nf[k] = new Intl.NumberFormat("id-ID", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    return nf[k].format(n);
+  }
+
+  const dtf = new Intl.DateTimeFormat("id-ID", {
+    timeZone: "Asia/Jakarta", day: "2-digit", month: "2-digit", year: "numeric",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+  });
+  function parts(d) {
+    const o = {};
+    dtf.formatToParts(d).forEach((p) => { o[p.type] = p.value; });
+    if (o.hour === "24") o.hour = "00";
+    return o;
+  }
+  function fmtTime(d) {
+    if (!d) return "-";
+    if (!(d instanceof Date)) d = new Date(d);
+    const p = parts(d);
+    return `${p.day}-${p.month}-${p.year} ${p.hour}.${p.minute}.${p.second}`;
+  }
+  function fmtShort(d) {
+    if (!(d instanceof Date)) d = new Date(d);
+    const p = parts(d);
+    return `${p.day}-${p.month} ${p.hour}.${p.minute}`;
+  }
+  function timeAgo(d) {
+    if (!d) return "belum ada data";
+    const s = Math.max(0, Math.round((Date.now() - new Date(d).getTime()) / 1000));
+    if (s < 5) return "baru saja";
+    if (s < 60) return `${s} detik lalu`;
+    const m = Math.floor(s / 60);
+    if (m < 60) return `${m} menit lalu`;
+    const h = Math.floor(m / 60);
+    if (h < 24) return `${h} jam lalu`;
+    return `${Math.floor(h / 24)} hari lalu`;
+  }
+  function esc(s) {
+    return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  // ---- Permintaan ke server ----
+  async function api(url, opts = {}) {
+    const o = Object.assign({ headers: {} }, opts);
+    o.headers["Accept"] = "application/json";
+    if (o.body && typeof o.body !== "string") {
+      o.body = JSON.stringify(o.body);
+      o.headers["Content-Type"] = "application/json";
+    }
+    if (o.method && o.method !== "GET") o.headers["X-CSRF-Token"] = csrf;
+    let res;
+    try {
+      res = await fetch(url, o);
+    } catch (e) {
+      throw new Error("Tidak bisa terhubung ke server. Periksa koneksi internet.");
+    }
+    if (res.status === 401) {
+      location.href = "/login?next=" + encodeURIComponent(location.pathname + location.search);
+      throw new Error("Sesi berakhir");
+    }
+    let data = null;
+    try { data = await res.json(); } catch (e) { /* bukan JSON */ }
+    if (!res.ok) throw new Error((data && data.error) || "Terjadi kesalahan (" + res.status + ")");
+    return data;
+  }
+
+  // ---- Toast ----
+  function toast(msg, type) {
+    const root = document.getElementById("toasts");
+    if (!root) return;
+    const el = document.createElement("div");
+    el.className = "toast" + (type ? " " + type : "");
+    el.setAttribute("role", type === "err" ? "alert" : "status");
+    el.textContent = msg;
+    root.appendChild(el);
+    setTimeout(() => el.remove(), type === "err" ? 7000 : 4000);
+  }
+
+  // ---- Dialog konfirmasi ----
+  function confirmDialog(text, opt = {}) {
+    const dlg = document.getElementById("confirm-dialog");
+    if (!dlg || !dlg.showModal) return Promise.resolve(window.confirm(text));
+    document.getElementById("confirm-title").textContent = opt.title || "Konfirmasi";
+    document.getElementById("confirm-text").textContent = text;
+    const ok = document.getElementById("confirm-ok");
+    ok.textContent = opt.okText || "Ya, lanjutkan";
+    ok.className = "btn " + (opt.danger ? "btn-danger" : "btn-primary");
+    return new Promise((resolve) => {
+      dlg.returnValue = "cancel";
+      dlg.addEventListener("close", function h() {
+        dlg.removeEventListener("close", h);
+        resolve(dlg.returnValue === "ok");
+      });
+      dlg.showModal();
+      ok.focus();
+    });
+  }
+
+  document.addEventListener("submit", async (e) => {
+    const f = e.target;
+    if (!(f instanceof HTMLFormElement) || !f.dataset.confirm || f.dataset.confirmed) return;
+    e.preventDefault();
+    if (f.dataset.danger !== undefined && !f.checkValidity()) { f.reportValidity(); return; }
+    const ok = await confirmDialog(f.dataset.confirm, { danger: f.dataset.danger !== undefined, okText: f.dataset.danger !== undefined ? "Ya, hapus" : "Ya, simpan" });
+    if (ok) { f.dataset.confirmed = "1"; f.requestSubmit ? f.requestSubmit() : f.submit(); }
+  });
+  document.querySelectorAll("select[data-autosubmit]").forEach((s) => s.addEventListener("change", () => s.form.submit()));
+  document.querySelectorAll(".flash-close").forEach((b) => b.addEventListener("click", () => b.closest(".flash").remove()));
+
+  // ---- Tabel bertumpuk di layar kecil: beri tiap sel judul kolomnya ----
+  function labelTable(t) {
+    const heads = [...t.querySelectorAll("thead th")].map((th) => th.textContent.trim());
+    t.querySelectorAll("tbody tr").forEach((tr) => {
+      [...tr.children].forEach((td, i) => { if (heads[i] && !td.hasAttribute("colspan")) td.dataset.label = heads[i]; });
+    });
+  }
+  document.querySelectorAll("table.table-stack").forEach((t) => {
+    labelTable(t);
+    const body = t.querySelector("tbody");
+    if (body) new MutationObserver(() => labelTable(t)).observe(body, { childList: true });
+  });
+
+  // ---- Form pengguna: pilihan stasiun hanya untuk Operator ----
+  const roleRadios = document.querySelectorAll("input[name=role]");
+  roleRadios.forEach((r) => r.addEventListener("change", () => {
+    document.querySelectorAll("[data-operator-only]").forEach((el) => { el.hidden = r.value !== "operator" || !r.checked; });
+  }));
+
+  // ---- Animasi masuk: kartu muncul bergantian saat halaman dibuka ----
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const items = document.querySelectorAll(".content .page-title, .content .card, .content .tabs, .content .toolbar, .content .empty-state");
+    let i = 0;
+    items.forEach((el) => {
+      if (el.closest("[hidden]") || el.offsetParent === null) return;
+      el.style.animationDelay = Math.min(i++ * 55, 440) + "ms";
+      el.classList.add("anim-in");
+      el.addEventListener("animationend", () => { el.classList.remove("anim-in"); el.style.animationDelay = ""; }, { once: true });
+    });
+  }
+
+  // ---- Pengaturan identitas: pratinjau logo sebelum disimpan ----
+  const logoIn = document.getElementById("brand-logo");
+  const bp = document.getElementById("brand-preview");
+  if (logoIn && bp) {
+    logoIn.addEventListener("change", () => {
+      const f = logoIn.files && logoIn.files[0];
+      if (!f) return;
+      if (f.size > 1048576) { toast("Ukuran logo maksimal 1 MB.", "err"); logoIn.value = ""; return; }
+      const rd = new FileReader();
+      rd.onload = () => bp.querySelectorAll(".bp-logo").forEach((el) => el.style.setProperty("--logo", `url("${rd.result}")`));
+      rd.readAsDataURL(f);
+    });
+    document.querySelectorAll('input[name=brand_logo_mode]').forEach((r) => r.addEventListener("change", () => { bp.dataset.mode = r.value; }));
+    const nameIn = document.querySelector('input[name=brand_name]');
+    if (nameIn) nameIn.addEventListener("input", () => bp.querySelectorAll(".bp-text strong").forEach((el) => { el.textContent = nameIn.value.trim() || "Nama aplikasi"; }));
+  }
+
+  // ---- Menu akun: tutup saat klik di luar atau tekan Esc ----
+  const um = document.getElementById("user-menu");
+  if (um) {
+    document.addEventListener("click", (e) => { if (um.open && !um.contains(e.target)) um.open = false; });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") um.open = false; });
+  }
+
+  // ---- Jam WIB & umur data ----
+  const clock = document.getElementById("clock");
+  function tick() {
+    if (clock) { const p = parts(new Date()); clock.textContent = `${p.hour}.${p.minute}.${p.second} WIB`; }
+    document.querySelectorAll("[data-age]").forEach((el) => {
+      const v = el.dataset.age;
+      el.textContent = v ? `${fmtTime(v)} (${timeAgo(v)})` : "Belum ada data";
+    });
+  }
+  tick();
+  setInterval(tick, 1000);
+
+  // ---- Realtime (Server-Sent Events) ----
+  function on(type, fn) { (listeners[type] = listeners[type] || []).push(fn); }
+  function emit(type, data) { (listeners[type] || []).forEach((fn) => { try { fn(data); } catch (e) { console.error(e); } }); }
+
+  const banner = document.getElementById("conn-banner");
+  let es = null, bannerTimer = null, wasDown = false;
+  function connect() {
+    if (!csrf) return; // halaman tanpa login
+    es = new EventSource("/events");
+    es.onopen = () => {
+      clearTimeout(bannerTimer);
+      if (banner) banner.hidden = true;
+      if (wasDown) emit("reconnect", null);
+      wasDown = false;
+    };
+    es.onmessage = (ev) => {
+      let m;
+      try { m = JSON.parse(ev.data); } catch (e) { return; }
+      emit(m.type, m.data);
+    };
+    es.onerror = () => {
+      wasDown = true;
+      clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(() => { if (banner && es.readyState !== 1) banner.hidden = false; }, 5000);
+    };
+  }
+  connect();
+
+  on("alarms", (d) => {
+    const el = document.getElementById("alarm-count");
+    if (!el) return;
+    el.textContent = d.active;
+    el.hidden = !d.active;
+  });
+
+  function pageData() {
+    const el = document.getElementById("page-data");
+    if (!el) return {};
+    try { return JSON.parse(el.textContent); } catch (e) { return {}; }
+  }
+
+  // Status stasiun: satu definisi untuk semua tampilan.
+  function statusClass(s) {
+    if (!s.online) return "offline";
+    return s.alert || "online";
+  }
+
+  window.App = { csrf, fmt, fmtTime, fmtShort, timeAgo, esc, api, toast, confirm: confirmDialog, on, pageData, statusClass, isAdmin: body.dataset.role === "admin" };
+})();
