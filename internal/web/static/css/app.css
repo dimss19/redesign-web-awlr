@@ -708,10 +708,12 @@ body:has(#notification-panel:not([hidden])) #clock { display: none; }
 .cv-val { font: 800 13px var(--font); fill: var(--ink); }
 .cv-val-elev { fill: #2f73e0; }
 .cv-cap { font: 600 10px var(--font); fill: var(--muted); }
+/* label penggaris dekat sensor berada di atas air: beri bingkai putih agar tetap terbaca */
+.cv-val, .cv-cap { paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
 .cv-surface-line { fill: none; stroke: rgba(255,255,255,.9); stroke-width: 1.6; }
 .cv-ground { stroke: var(--concrete-edge); stroke-width: 1.6; }
 .cv-datum { font: 700 9px var(--font); letter-spacing: .08em; }
-.cv-surface-label { fill: rgba(255,255,255,.92); font-style: italic; }
+.cv-surface-label { fill: #2f73e0; font-style: italic; } /* di luar saluran, di atas latar kartu */
 .cv-ticks path { stroke: var(--ink-2); stroke-width: 1; }
 .cv-ticks text { font: 600 9px var(--font); fill: var(--muted); }
 .cv-panel { fill: #144a9e; stroke: #2f73e0; stroke-width: 1.2; }

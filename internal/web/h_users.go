@@ -33,6 +33,8 @@ type userForm struct {
 	Stations []*store.Station
 	Selected map[int64]bool
 	Zones    []tzZone
+	// SavedUsername: nama pengguna di database saat form ditampilkan ulang karena galat.
+	SavedUsername string
 }
 
 // formStations membaca centang stasiun dari form pengguna.
@@ -92,16 +94,25 @@ func (s *Server) userEdit(w http.ResponseWriter, r *http.Request) {
 
 var usernameRe = regexp.MustCompile(`^[a-zA-Z0-9._-]{3,32}$`)
 
+// checkUsername memeriksa format dan keunikan; selfID dikecualikan saat mengubah akun sendiri.
+func (s *Server) checkUsername(r *http.Request, name string, selfID int64) string {
+	if !usernameRe.MatchString(name) {
+		return "3-32 karakter: huruf, angka, titik, - atau _."
+	}
+	if other, err := s.Store.UserByUsername(r.Context(), name); err == nil && other.ID != selfID {
+		return "Nama pengguna sudah dipakai."
+	}
+	return ""
+}
+
 func (s *Server) userCreate(w http.ResponseWriter, r *http.Request) {
 	u := &store.User{IsActive: true}
 	errs := map[string]string{}
 	u.Username = strings.TrimSpace(r.PostFormValue("username"))
 	u.Name = strings.TrimSpace(r.PostFormValue("name"))
 	u.Role = r.PostFormValue("role")
-	if !usernameRe.MatchString(u.Username) {
-		errs["username"] = "3-32 karakter: huruf, angka, titik, - atau _."
-	} else if _, err := s.Store.UserByUsername(r.Context(), u.Username); err == nil {
-		errs["username"] = "Nama pengguna sudah dipakai."
+	if msg := s.checkUsername(r, u.Username, 0); msg != "" {
+		errs["username"] = msg
 	}
 	if u.Name == "" || len(u.Name) > 100 {
 		errs["name"] = "Nama lengkap wajib diisi."
@@ -150,6 +161,11 @@ func (s *Server) userUpdate(w http.ResponseWriter, r *http.Request) {
 	self := u.ID == currentUser(r).ID
 	errs := map[string]string{}
 	wasActiveAdmin := u.Role == store.RoleAdmin && u.IsActive
+	oldUsername := u.Username
+	u.Username = strings.TrimSpace(r.PostFormValue("username"))
+	if msg := s.checkUsername(r, u.Username, u.ID); msg != "" {
+		errs["username"] = msg
+	}
 	u.Name = strings.TrimSpace(r.PostFormValue("name"))
 	if u.Name == "" || len(u.Name) > 100 {
 		errs["name"] = "Nama lengkap wajib diisi."
@@ -174,7 +190,7 @@ func (s *Server) userUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	u.Timezone = zoneOf(r.PostFormValue("timezone")).Code
 	if len(errs) > 0 {
-		s.renderUserForm(w, r, http.StatusUnprocessableEntity, userForm{U: u, IsSelf: self, Errors: errs, Selected: idSet(formStations(r))})
+		s.renderUserForm(w, r, http.StatusUnprocessableEntity, userForm{U: u, IsSelf: self, Errors: errs, Selected: idSet(formStations(r)), SavedUsername: oldUsername})
 		return
 	}
 	if err := s.Store.UpdateUser(r.Context(), u); err != nil {
@@ -190,6 +206,9 @@ func (s *Server) userUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	detail := map[string]any{"peran": u.Role, "aktif": u.IsActive, "reset_password": pw != "", "jumlah_stasiun": len(stations), "zona_waktu": u.Timezone}
+	if u.Username != oldUsername {
+		detail["nama_pengguna_lama"] = oldUsername
+	}
 	if pw != "" {
 		hash, err := auth.HashPassword(pw)
 		if err != nil {

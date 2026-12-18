@@ -58,7 +58,7 @@ func (st *Store) CreateUser(ctx context.Context, u *User) error {
 }
 
 func (st *Store) UpdateUser(ctx context.Context, u *User) error {
-	_, err := st.DB.Exec(ctx, `UPDATE users SET name=$2, role=$3, is_active=$4, timezone=$5 WHERE id=$1`, u.ID, u.Name, u.Role, u.IsActive, u.Timezone)
+	_, err := st.DB.Exec(ctx, `UPDATE users SET username=$6, name=$2, role=$3, is_active=$4, timezone=$5 WHERE id=$1`, u.ID, u.Name, u.Role, u.IsActive, u.Timezone, u.Username)
 	return err
 }
 

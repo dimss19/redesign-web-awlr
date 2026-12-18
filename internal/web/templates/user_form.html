@@ -9,13 +9,8 @@
     <div class="card-head"><div><h3>Akun</h3><p class="help">Data masuk dan peran pengguna.</p></div></div>
     <label class="field {{if index $e "username"}}has-error{{end}}">
       <span class="label">Nama pengguna</span>
-      {{if $f.IsNew}}
       <input name="username" value="{{$u.Username}}" maxlength="32" required class="mono" autocomplete="off">
-      {{with index $e "username"}}<span class="help err">{{.}}</span>{{else}}<span class="help">Dipakai saat masuk. Tidak bisa diubah setelah dibuat.</span>{{end}}
-      {{else}}
-      <input value="{{$u.Username}}" class="mono" disabled>
-      <span class="help">Nama pengguna tidak bisa diubah.</span>
-      {{end}}
+      {{with index $e "username"}}<span class="help err">{{.}}</span>{{else}}<span class="help">Dipakai saat masuk. 3-32 karakter: huruf, angka, titik, - atau _.{{if not $f.IsNew}} Jika diubah, pengguna masuk dengan nama baru.{{end}}</span>{{end}}
     </label>
     <label class="field {{if index $e "name"}}has-error{{end}}">
       <span class="label">Nama lengkap</span>
@@ -81,7 +76,7 @@
     <form method="post" action="/pengguna/{{$u.ID}}/hapus" class="form form-inline" data-confirm="Hapus akun {{$u.Name}} secara permanen?" data-danger>
       <input type="hidden" name="_csrf" value="{{.CSRF}}">
       <label class="field">
-        <span class="label">Ketik nama pengguna <span class="mono">{{$u.Username}}</span> untuk konfirmasi</span>
+        <span class="label">Ketik nama pengguna <span class="mono">{{or $f.SavedUsername $u.Username}}</span> untuk konfirmasi</span>
         <input name="confirm_username" autocomplete="off" required class="mono">
       </label>
       <button class="btn btn-danger" type="submit">{{icon "trash"}} Hapus Permanen</button>

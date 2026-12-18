@@ -686,7 +686,7 @@
     const step = steps.find((s) => s >= height / 6) || 500;
     let html = "";
     for (let v = step; v < height; v += step) {
-      html += `<path d="M432 ${CV.base - v * scale} H438"/>`;
+      html += `<path d="M294 ${CV.base - v * scale} H300"/>`;
     }
     document.getElementById("cv-ticks").innerHTML = html;
   }
@@ -695,26 +695,29 @@
     const $ = (id) => document.getElementById(id);
     // Hanya permukaan air yang bergerak. Tiang, sensor, sungai, dan dimensi tinggi: tetap.
     $("cv-surface").setAttribute("transform", `translate(0 ${s.water})`);
-    $("cv-t-surface").setAttribute("y", Math.min(CV.base - 6, s.water + 16));
+    $("cv-t-surface").setAttribute("y", Math.min(CV.base - 6, s.water + 4)); // di luar dinding kiri, sejajar muka air
     const spread = Math.min(30, 9 + Math.max(0, s.raw - CV.sensor) * 0.13);
     $("cv-cone").setAttribute("points", `${CV.cx - 9},${CV.sensor} ${CV.cx + 9},${CV.sensor} ${CV.cx + spread},${s.raw} ${CV.cx - spread},${s.raw}`);
     $("cv-beam-line").setAttribute("d", `M${CV.cx} ${CV.sensor} V${s.raw}`);
     $("cv-ripples").setAttribute("transform", `translate(${CV.cx} ${s.raw})`);
     const distSeg = s.raw - CV.sensor, elevSeg = CV.base - s.water;
-    $("cv-d-dist").setAttribute("d", distSeg < 10 ? "" : `M108 ${CV.sensor} V${s.raw}`);
-    $("cv-d-dist-t").setAttribute("d", distSeg < 10 ? "" : `M102 ${CV.sensor} H114 M102 ${s.raw} H114`);
-    $("cv-d-elev").setAttribute("d", elevSeg < 14 ? "" : `M108 ${s.water} V${CV.base}`);
-    $("cv-d-elev-t").setAttribute("d", elevSeg < 14 ? "" : `M102 ${CV.base} H114`);
+    $("cv-d-dist").setAttribute("d", distSeg < 10 ? "" : `M214 ${CV.sensor} V${s.raw}`);
+    $("cv-d-dist-t").setAttribute("d", distSeg < 10 ? "" : `M208 ${CV.sensor} H220 M208 ${s.raw} H220`);
+    $("cv-d-elev").setAttribute("d", elevSeg < 14 ? "" : `M214 ${s.water} V${CV.base}`);
+    $("cv-d-elev-t").setAttribute("d", elevSeg < 14 ? "" : `M208 ${CV.base} H220`);
     $("cv-raw-line").setAttribute("d", Math.abs(s.rawPhys - s.water) > 2 ? `M142 ${s.rawPhys} H372` : "");
     cvTicks(s.scale, s.height);
     // Label dimensi: jaga jarak minimum antarlabel walau segmennya tipis.
     let midD = (CV.sensor + s.raw) / 2;
-    if (s.raw - CV.sensor < 30) midD = CV.sensor - 16;
+    if (s.raw - CV.sensor < 30) midD = CV.sensor + 12; // jangan menabrak tulisan SENSOR
     let midE = (s.water + CV.base) / 2;
     if (elevSeg < 30) midE = CV.base - 22;
     midD = Math.max(46, Math.min(CV.base - 34, midD));
     midE = Math.max(midD + 26, Math.min(CV.base - 12, midE));
-    if (s.elev != null && s.elev <= 0.02) midE = CV.base + 16; // kering: label elevasi di bawah dasar, tanpa panah yg bertumpuk
+    const dry = s.elev != null && s.elev <= 0.02;
+    if (dry) midE = CV.base + 16; // kering: label elevasi di bawah dasar, tanpa panah yg bertumpuk
+    // kering: geser ke luar dinding kiri agar tidak menimpa tulisan DASAR SALURAN
+    $("cv-t-elev").setAttribute("x", dry ? 116 : 206); $("cv-c-elev").setAttribute("x", dry ? 116 : 206);
     $("cv-t-dist").setAttribute("y", midD - 1); $("cv-c-dist").setAttribute("y", midD + 12);
     $("cv-t-elev").setAttribute("y", midE - 1); $("cv-c-elev").setAttribute("y", midE + 12);
     vis.classList.toggle("is-dry", s.elev != null && s.elev <= 0.02);
