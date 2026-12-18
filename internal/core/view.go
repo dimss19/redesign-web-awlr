@@ -47,18 +47,18 @@ type GateView struct {
 // InterlockReasons memetakan kode interlock / penolakan PLC ke kalimat yang mudah dipahami.
 var InterlockReasons = map[int]string{
 	0:  "Siap",
-	1:  "Tombol darurat (emergency stop) aktif",
-	2:  "Inverter mengalami gangguan",
-	3:  "Komunikasi PLC ke inverter putus",
-	4:  "Limit switch buka dan tutup aktif bersamaan",
-	5:  "Pintu sudah berada di batas arah yang diminta",
-	6:  "Posisi target di luar batas bukaan yang diizinkan",
-	7:  "Gangguan timeout sebelumnya belum di-reset",
-	8:  "Tegangan baterai terlalu rendah untuk menggerakkan pintu",
-	10: "Pintu sedang mode AUTO",
-	11: "Pintu sedang mode LOCAL (dikendalikan dari panel lapangan)",
-	12: "Perintah kedaluwarsa sebelum diterima PLC",
-	13: "Perintah tidak dikenali PLC",
+	1:  "Tombol darurat di lapangan sedang ditekan",
+	2:  "Pengatur motor pintu mengalami gangguan",
+	3:  "Sambungan ke pengatur motor pintu terputus",
+	4:  "Sensor ujung buka dan tutup menyala bersamaan, perlu dicek petugas",
+	5:  "Pintu sudah mentok ke arah yang diminta",
+	6:  "Bukaan yang diminta di luar batas yang diizinkan",
+	7:  "Gangguan sebelumnya belum dibereskan petugas",
+	8:  "Baterai terlalu lemah untuk menggerakkan pintu",
+	10: "Pintu sedang diatur otomatis",
+	11: "Pintu sedang diatur dari panel di lapangan",
+	12: "Perintah terlambat sampai ke alat",
+	13: "Perintah tidak dikenali alat",
 	14: "Perintah lain masih berjalan",
 }
 
@@ -66,7 +66,7 @@ func InterlockReason(code int) string {
 	if r, ok := InterlockReasons[code]; ok {
 		return r
 	}
-	return "Ditolak PLC (kode " + itoa(code) + ")"
+	return "Ditolak alat (kode " + itoa(code) + ")"
 }
 
 func (s *Service) View(st *store.Station) StationView {

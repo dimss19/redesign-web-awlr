@@ -602,7 +602,7 @@ func validScheme(s string) bool {
 var actionLabels = map[string]string{
 	"login": "Masuk", "login_gagal": "Gagal masuk", "ubah_password_sendiri": "Ubah password sendiri",
 	"kalibrasi": "Kalibrasi sensor", "perintah_pintu": "Perintah pintu", "ekspor_riwayat": "Ekspor riwayat",
-	"tambah_stasiun": "Tambah stasiun", "ubah_stasiun": "Ubah stasiun", "hapus_stasiun": "Hapus stasiun",
+	"tambah_stasiun": "Tambah stasiun", "ubah_stasiun": "Ubah stasiun", "ubah_setpoint": "Ubah setpoint pintu", "hapus_stasiun": "Hapus stasiun",
 	"tambah_pengguna": "Tambah pengguna", "ubah_pengguna": "Ubah pengguna", "ubah_pengaturan": "Ubah pengaturan",
 	"ubah_identitas": "Ubah identitas & logo", "ubah_format_unduhan": "Ubah format unduhan",
 }

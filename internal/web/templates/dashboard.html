@@ -4,6 +4,7 @@
   <button class="icon-btn map-panel-launch map-notification-launch" id="notification-open" type="button" aria-label="Tampilkan notifikasi" aria-controls="notification-panel" aria-expanded="false" hidden>{{icon "bell"}}</button>
   <button class="icon-btn map-panel-launch map-station-launch" id="station-open" type="button" aria-label="Tampilkan stasiun" aria-controls="map-panel" aria-expanded="false" hidden>{{icon "pin"}}</button>
   <aside class="map-notification" id="notification-panel">
+    <div class="panel-resize" data-var="--notif-w" data-dir="right" title="Geser untuk mengubah lebar, klik 2x untuk ukuran awal" aria-hidden="true"></div>
     <div class="panel-head">
       <h2>Notifikasi</h2>
       <button class="icon-btn" id="notification-toggle" type="button" aria-label="Sembunyikan notifikasi" aria-controls="notification-panel" aria-expanded="true">{{icon "left"}}</button>
@@ -45,8 +46,10 @@
   </aside>
 
   <aside class="map-panel" id="map-panel">
+    <div class="panel-resize" data-var="--station-w" data-dir="left" title="Geser untuk mengubah lebar, klik 2x untuk ukuran awal" aria-hidden="true"></div>
     <div class="panel-head">
       <h2>Stasiun</h2>
+      <button class="btn btn-ghost btn-sm panel-all" id="show-all" type="button">Tampilkan semua</button>
       <button class="icon-btn panel-toggle" id="panel-toggle" type="button" aria-label="Sembunyikan daftar" aria-controls="map-panel" aria-expanded="true">{{icon "right"}}</button>
     </div>
     <div class="panel-filters">
@@ -60,5 +63,19 @@
     <ul class="station-list" id="station-list"></ul>
   </aside>
 </div>
+<dialog class="modal modal-wide" id="all-stations" aria-labelledby="all-title">
+  <div class="modal-body">
+    <div class="all-head">
+      <div><h2 id="all-title">Semua Stasiun</h2><span class="help" id="all-count"></span></div>
+      <button class="icon-btn" id="all-close" type="button" aria-label="Tutup">{{icon "x"}}</button>
+    </div>
+    <div class="all-tools">
+      <label class="search">{{icon "search"}}<input id="all-search" type="search" placeholder="Cari nama, kode, lokasi" aria-label="Cari stasiun"></label>
+      <div class="seg" id="all-view" role="group" aria-label="Tampilan"><button type="button" class="seg-btn" data-view="grid">Kotak</button><button type="button" class="seg-btn" data-view="table">Tabel</button></div>
+    </div>
+    <div class="all-body" id="all-body"></div>
+    <nav class="pager" id="all-pager" aria-label="Halaman" hidden></nav>
+  </div>
+</dialog>
 <script type="application/json" id="page-data">{{json .Data}}</script>
 {{end}}

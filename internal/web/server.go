@@ -94,6 +94,7 @@ func (s *Server) Routes() http.Handler {
 			r.Get("/monitoring/{code}", s.monitoring)
 			r.Get("/monitoring/{code}/ekspor", s.export)
 			r.Post("/monitoring/{code}/kalibrasi", s.calibrate)
+			r.Post("/monitoring/{code}/setpoint", s.gateSetpoint)
 			r.Get("/alarm", s.alarms)
 			r.Get("/akun", s.accountPage)
 			r.Post("/akun", s.accountSubmit)

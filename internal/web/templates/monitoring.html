@@ -137,14 +137,14 @@
     <!-- ============ PINTU AIR ============ -->
     {{if $s.IsGate}}
     <section class="tab-panel" data-panel="pintu" {{if ne $d.Tab "pintu"}}hidden{{end}}>
-      <div class="gate-grid">
-        <div class="card gate3d-card">
+      <div class="calib-grid">
+        <div class="card gate-card">
           <div class="card-head">
-            <div>
-              <h3>Model Pintu Air 3D</h3>
-              <p class="help">Geser model untuk memutar. Tinggi daun pintu mengikuti posisi aktual dari PLC.</p>
+            <div><h3>Pintu Air</h3><p class="help">Geser gambar untuk memutar. Alat di lapangan selalu memeriksa keamanan sebelum pintu bergerak.</p></div>
+            <div class="seg seg-lg" role="group" aria-label="Cara mengatur pintu">
+              <button type="button" class="seg-btn" data-mode="AUTO" title="Pintu dibuka dan ditutup sendiri mengikuti tinggi air">Otomatis</button>
+              <button type="button" class="seg-btn" data-mode="REMOTE" title="Pintu digerakkan lewat tombol di halaman ini">Dari web</button>
             </div>
-            <button class="btn btn-ghost btn-sm" type="button" id="g3d-reset">{{icon "refresh"}} Tampilan awal</button>
           </div>
           <div class="g3d" id="g3d" aria-label="Model tiga dimensi pintu air">
             <div class="g3d-scene" id="g3d-scene">
@@ -170,69 +170,57 @@
               <span>Bukaan <strong data-gate="position">-</strong></span>
               <span data-gate="moving"></span>
             </div>
+            <button class="icon-btn g3d-reset" type="button" id="g3d-reset" aria-label="Tampilan awal" title="Tampilan awal">{{icon "refresh"}}</button>
             <div class="g3d-labels"><span>Hulu</span><span>Hilir</span></div>
           </div>
-          <p class="help">Ilustrasi, tidak berskala. Aliran air ditampilkan lebih deras saat pintu terbuka lebih lebar.</p>
-        </div>
 
-        <div class="card gate-ctl">
-          <div class="card-head"><div><h3>Kendali Pintu</h3><p class="help">Perintah dikirim ke PLC. PLC tetap memeriksa keamanan sebelum menjalankan.</p></div></div>
-
-          <div class="ctl-block">
-            <span class="label">Mode operasi</span>
-            <div class="seg seg-lg" role="group" aria-label="Mode operasi">
-              <button type="button" class="seg-btn" data-mode="AUTO">AUTO</button>
-              <button type="button" class="seg-btn" data-mode="REMOTE">REMOTE</button>
-            </div>
-            <p class="help" id="mode-help">AUTO: pintu diatur PLC sesuai batas elevasi. REMOTE: pintu digerakkan dari web. LOCAL hanya bisa dipilih dari panel di lapangan.</p>
-          </div>
-
-          <dl class="kv">
-            <div><dt>Mode saat ini</dt><dd data-gate="mode">-</dd></div>
-            <div><dt>Status pintu</dt><dd data-gate="status">-</dd></div>
-            <div><dt>Gerak motor</dt><dd data-gate="motor">-</dd></div>
-            <div><dt>Limit buka / tutup</dt><dd data-gate="limits">-</dd></div>
-            <div><dt>Kesiapan PLC</dt><dd data-gate="interlock">-</dd></div>
+          <dl class="gate-stats">
+            <div><dt>Diatur</dt><dd data-gate="mode">-</dd></div>
+            <div><dt>Keadaan pintu</dt><dd data-gate="status">-</dd></div>
+            <div><dt>Gerakan</dt><dd data-gate="motor">-</dd></div>
+            <div><dt>Posisi ujung</dt><dd data-gate="limits">-</dd></div>
+            <div><dt>Alat di lapangan</dt><dd data-gate="interlock">-</dd></div>
           </dl>
 
           <div class="lock-note" id="lock-note" hidden>{{icon "info"}}<span></span></div>
 
-          <div class="ctl-block">
-            <label class="label" for="target">Posisi target</label>
+          <div class="gate-actions">
             <div class="target-row">
               <input type="range" id="target-range" min="{{inputF $s.GateMin}}" max="{{inputF $s.GateMax}}" step="1" value="0" aria-label="Geser posisi target">
-              <div class="input-unit"><input type="number" id="target" min="{{inputF $s.GateMin}}" max="{{inputF $s.GateMax}}" step="1" value="0"><span>%</span></div>
-              <button class="btn btn-primary" type="button" data-cmd="SET_POSITION">Atur Posisi</button>
+              <div class="input-unit"><input type="number" id="target" min="{{inputF $s.GateMin}}" max="{{inputF $s.GateMax}}" step="1" value="0" aria-label="Posisi target"><span>%</span></div>
+              <button class="btn btn-primary" type="button" data-cmd="SET_POSITION">Atur bukaan</button>
             </div>
-            <p class="help">Batas bukaan stasiun ini {{num $s.GateMin 0}}% sampai {{num $s.GateMax 0}}%.</p>
+            <div class="ctl-buttons">
+              <button class="btn btn-ctl btn-open" type="button" data-cmd="OPEN">{{icon "up"}} Buka</button>
+              <button class="btn btn-ctl btn-close" type="button" data-cmd="CLOSE">{{icon "down"}} Tutup</button>
+              <button class="btn btn-ctl btn-stop" type="button" data-cmd="STOP">{{icon "stop"}} Stop</button>
+            </div>
           </div>
 
-          <div class="ctl-buttons">
-            <button class="btn btn-ctl btn-open" type="button" data-cmd="OPEN">{{icon "up"}} Buka</button>
-            <button class="btn btn-ctl btn-close" type="button" data-cmd="CLOSE">{{icon "down"}} Tutup</button>
-            <button class="btn btn-ctl btn-stop" type="button" data-cmd="STOP">{{icon "stop"}} Stop</button>
-          </div>
-          <p class="help">Buka dan Tutup menggerakkan pintu sampai batas penuh. Stop selalu bisa ditekan selama stasiun online.</p>
-
-          <div class="auto-sp">
-            <span class="label">Setpoint mode AUTO</span>
-            <dl class="kv kv-compact">
-              <div><dt>Batas atas elevasi</dt><dd>{{numP $s.AutoSPHigh 2}} m</dd></div>
-              <div><dt>Batas bawah elevasi</dt><dd>{{numP $s.AutoSPLow 2}} m</dd></div>
-              <div><dt>Konfirmasi PLC</dt><dd data-gate="applied">-</dd></div>
-            </dl>
-            <p class="help">Di atas batas atas, PLC membuka pintu bertahap. Di bawah batas bawah, PLC menutup bertahap.{{if .User.IsAdmin}} <a href="/stasiun/{{$s.ID}}#pintu">Ubah setpoint</a>{{end}}</p>
-          </div>
+          <form method="post" action="/monitoring/{{$s.Code}}/setpoint" class="form gate-sp" data-confirm="Simpan aturan baru dan kirim ke alat di lapangan?">
+            <input type="hidden" name="_csrf" value="{{.CSRF}}">
+            <div class="gate-sp-head"><h4>Aturan Buka-Tutup Otomatis</h4><span class="help">Di alat lapangan: <strong data-gate="applied">-</strong></span></div>
+            <div class="gate-sp-fields">
+              <label class="field"><span class="label">Buka pintu jika air lebih dari</span><div class="input-unit"><input name="auto_sp_high" inputmode="decimal" value="{{inputNum $s.AutoSPHigh}}"><span>m</span></div></label>
+              <label class="field"><span class="label">Tutup pintu jika air kurang dari</span><div class="input-unit"><input name="auto_sp_low" inputmode="decimal" value="{{inputNum $s.AutoSPLow}}"><span>m</span></div></label>
+              <label class="field"><span class="label">Bukaan paling kecil</span><div class="input-unit"><input name="gate_min" inputmode="decimal" value="{{inputF $s.GateMin}}" required><span>%</span></div></label>
+              <label class="field"><span class="label">Bukaan paling besar</span><div class="input-unit"><input name="gate_max" inputmode="decimal" value="{{inputF $s.GateMax}}" required><span>%</span></div></label>
+            </div>
+            <div class="gate-sp-foot">
+              <span class="help">Berlaku saat pintu diatur Otomatis. Tinggi air diukur dari dasar saluran. Kosongkan dua kolom tinggi air kalau tidak ingin pintu bergerak sendiri.</span>
+              <button class="btn btn-primary" type="submit">{{icon "check"}} Simpan Aturan</button>
+            </div>
+          </form>
         </div>
-      </div>
 
-      <div class="card">
-        <div class="card-head"><div><h3>Riwayat Perintah</h3><p class="help">10 perintah terakhir untuk stasiun ini. Status diperbarui otomatis saat PLC membalas.</p></div></div>
-        <div class="table-wrap">
-          <table class="table table-stack">
-            <thead><tr><th>Waktu (WIB)</th><th>Perintah</th><th>Oleh</th><th>Status</th></tr></thead>
-            <tbody id="cmd-body"></tbody>
-          </table>
+        <div class="card calib-history-card">
+          <div class="card-head"><div><h3>Riwayat Perintah</h3><p class="help">10 perintah terakhir.</p></div></div>
+          <div class="table-wrap">
+            <table class="table table-stack">
+              <thead><tr><th>Waktu (WIB)</th><th>Perintah</th><th>Oleh</th><th>Status</th></tr></thead>
+              <tbody id="cmd-body"></tbody>
+            </table>
+          </div>
         </div>
       </div>
     </section>

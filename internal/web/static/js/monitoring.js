@@ -352,7 +352,7 @@
   applyRange();
 
   // ================= Pintu air =================
-  const MODE_TEXT = { AUTO: "AUTO", REMOTE: "REMOTE", LOCAL: "LOCAL (panel lapangan)" };
+  const MODE_TEXT = { AUTO: "Otomatis", REMOTE: "Dari web", LOCAL: "Dari panel di lapangan" };
   const GATE_TEXT = { OPEN: "Terbuka penuh", CLOSED: "Tertutup", OPENING: "Sedang membuka", CLOSING: "Sedang menutup", STOPPED: "Berhenti di tengah", MOVING: "Bergerak", FAULT: "Gangguan" };
   const MOTOR_TEXT = { STOP: "Diam", OPEN: "Membuka", CLOSE: "Menutup" };
   let commands = pd.commands || [];
@@ -365,20 +365,20 @@
     set("mode", MODE_TEXT[g.mode] || "Belum ada data");
     set("status", GATE_TEXT[g.status] || g.status || "-");
     set("motor", MOTOR_TEXT[g.motor] || g.motor || "-");
-    set("limits", `${g.limitOpen ? "Buka aktif" : "Buka tidak"} / ${g.limitClose ? "Tutup aktif" : "Tutup tidak"}`);
-    set("interlock", g.interlockOk ? "Siap" : "Tidak siap: " + (g.interlockReason || "-"));
+    set("limits", g.limitOpen ? "Terbuka penuh" : g.limitClose ? "Tertutup rapat" : "Belum mentok");
+    set("interlock", g.interlockOk ? "Siap dipakai" : "Belum siap: " + (g.interlockReason || "-"));
     set("position", g.position == null ? "-" : A.fmt(g.position, 0) + "%");
     set("moving", g.motor === "OPEN" ? "Sedang membuka" : g.motor === "CLOSE" ? "Sedang menutup" : "");
-    set("applied", g.settingsApplied == null ? "Belum ada laporan dari PLC" : g.settingsApplied ? "Sudah diterapkan PLC" : "Menunggu PLC menerapkan nilai terbaru");
+    set("applied", g.settingsApplied == null ? "belum ada kabar" : g.settingsApplied ? "sudah dipakai" : "sedang dikirim");
 
     // Aturan tombol (sama dengan pemeriksaan di server)
     let reason = "";
     const moveOK = st.online && g.mode === "REMOTE" && g.interlockOk;
     if (!st.online) reason = "Stasiun offline. Kendali dinonaktifkan sampai perangkat kembali mengirim data.";
-    else if (!g.mode) reason = "Menunggu status dari PLC.";
+    else if (!g.mode) reason = "Menunggu kabar dari alat di lapangan.";
     else if (g.mode === "LOCAL") reason = "Pintu sedang mode LOCAL, dikendalikan dari panel di lapangan. Web hanya memantau.";
-    else if (g.mode === "AUTO") reason = "Mode AUTO: pintu diatur otomatis oleh PLC. Pilih REMOTE untuk menggerakkan pintu dari web.";
-    else if (!g.interlockOk) reason = "PLC belum siap: " + (g.interlockReason || "") + ".";
+    else if (g.mode === "AUTO") reason = "Pintu sedang diatur otomatis. Pilih \"Dari web\" di kanan atas kalau ingin menggerakkan pintu sendiri.";
+    else if (!g.interlockOk) reason = "Alat di lapangan belum siap: " + (g.interlockReason || "") + ".";
     const note = document.getElementById("lock-note");
     note.hidden = !reason;
     note.querySelector("span").textContent = reason;
@@ -423,7 +423,7 @@
     try {
       const c = await A.api(`/api/stations/${encodeURIComponent(code)}/command`, { method: "POST", body: { command: cmd, value } });
       upsertCommand(c);
-      A.toast(c.label + ": terkirim, menunggu PLC.");
+      A.toast(c.label + ": terkirim, menunggu alat di lapangan.");
       targetTouched = false;
     } catch (e) {
       A.toast(e.message, "err");
@@ -444,7 +444,7 @@
     document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
       const m = b.dataset.mode;
       if (st.gate && st.gate.mode === m) return;
-      const txt = m === "AUTO" ? "Ubah ke mode AUTO? Pintu akan diatur otomatis oleh PLC sesuai batas elevasi." : "Ubah ke mode REMOTE? Pintu hanya bergerak bila ada perintah dari web.";
+      const txt = m === "AUTO" ? "Pindah ke Otomatis? Pintu akan dibuka dan ditutup sendiri mengikuti tinggi air." : "Pindah ke Dari web? Pintu hanya bergerak kalau Anda menekan tombol di halaman ini.";
       send("SET_MODE", m, txt);
     }));
     document.querySelectorAll("[data-cmd]").forEach((b) => b.addEventListener("click", () => {

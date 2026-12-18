@@ -288,33 +288,33 @@ func (s *Service) SendCommand(ctx context.Context, user *store.User, st *store.S
 	case "SET_MODE":
 		value = strings.ToUpper(value)
 		if value != "AUTO" && value != "REMOTE" {
-			return nil, reject("Mode hanya bisa AUTO atau REMOTE.")
+			return nil, reject("Pilih Otomatis atau Dari web.")
 		}
 		if mode == "LOCAL" {
-			return nil, reject("Pintu sedang mode LOCAL. Mode hanya bisa diubah dari panel di lapangan.")
+			return nil, reject("Pintu sedang diatur dari panel di lapangan. Ubah dari panel tersebut.")
 		}
 		if mode == value {
-			return nil, reject("Pintu sudah dalam mode " + value + ".")
+			return nil, reject("Pintu sudah diatur " + modeLabel(value) + ".")
 		}
 		val = &value
 	case "OPEN", "CLOSE", "SET_POSITION":
 		if mode != "REMOTE" {
-			return nil, reject("Ubah mode ke REMOTE terlebih dahulu untuk menggerakkan pintu dari web.")
+			return nil, reject("Pilih \"Dari web\" terlebih dahulu untuk menggerakkan pintu dari halaman ini.")
 		}
 		if st.Live.InterlockOK != nil && !*st.Live.InterlockOK {
 			code := 0
 			if st.Live.InterlockCode != nil {
 				code = *st.Live.InterlockCode
 			}
-			return nil, reject("PLC belum siap: " + InterlockReason(code) + ".")
+			return nil, reject("Alat di lapangan belum siap: " + InterlockReason(code) + ".")
 		}
 		if cmd == "SET_POSITION" {
 			f, err := strconv.ParseFloat(strings.ReplaceAll(value, ",", "."), 64)
 			if err != nil {
-				return nil, reject("Posisi target harus berupa angka.")
+				return nil, reject("Bukaan harus berupa angka.")
 			}
 			if f < st.GateMin || f > st.GateMax {
-				return nil, reject(fmt.Sprintf("Posisi target harus antara %s%% dan %s%%.", fmtNum(st.GateMin, 0), fmtNum(st.GateMax, 0)))
+				return nil, reject(fmt.Sprintf("Bukaan harus antara %s%% dan %s%%.", fmtNum(st.GateMin, 0), fmtNum(st.GateMax, 0)))
 			}
 			v := strconv.FormatFloat(math.Round(f*10)/10, 'f', -1, 64)
 			val = &v
@@ -435,9 +435,9 @@ func CommandLabel(cmd string, val *string) string {
 	case "STOP":
 		return "Hentikan pintu"
 	case "SET_POSITION":
-		return "Atur posisi ke " + strings.Replace(v, ".", ",", 1) + "%"
+		return "Atur bukaan ke " + strings.Replace(v, ".", ",", 1) + "%"
 	case "SET_MODE":
-		return "Ubah mode ke " + v
+		return "Ganti ke " + modeLabel(v)
 	}
 	return cmd
 }
@@ -445,13 +445,13 @@ func CommandLabel(cmd string, val *string) string {
 func CommandStatusLabel(st string) string {
 	switch st {
 	case "SENT":
-		return "Terkirim, menunggu PLC"
+		return "Terkirim, menunggu alat"
 	case "ACCEPTED":
-		return "Diterima PLC, sedang berjalan"
+		return "Diterima alat, sedang berjalan"
 	case "DONE":
 		return "Selesai"
 	case "REJECTED":
-		return "Ditolak PLC"
+		return "Ditolak alat"
 	case "FAILED":
 		return "Gagal"
 	case "TIMEOUT":
@@ -460,6 +460,19 @@ func CommandStatusLabel(st string) string {
 		return "Dihentikan"
 	}
 	return st
+}
+
+// modeLabel: nama mode pintu dalam bahasa sehari-hari.
+func modeLabel(m string) string {
+	switch m {
+	case "AUTO":
+		return "Otomatis"
+	case "REMOTE":
+		return "Dari web"
+	case "LOCAL":
+		return "Dari panel lapangan"
+	}
+	return m
 }
 
 func fmtNum(f float64, dec int) string {

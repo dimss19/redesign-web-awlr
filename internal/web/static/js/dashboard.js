@@ -70,8 +70,16 @@
   const ICON_GATE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 3v18M19.5 3v18"/><rect x="7.5" y="4.5" width="9" height="8" rx="1"/><path d="M7.5 8.5h9"/><path d="M4.5 17.5c1.3-1.1 2.5-1.1 3.8 0s2.5 1.1 3.7 0 2.5-1.1 3.7 0 2.5 1.1 3.8 0"/></svg>';
   const kindIcon = (s) => (s.kind === "gate" ? ICON_GATE : ICON_AWLR);
 
+  // Zoom jauh: penanda jadi titik kecil di koordinat asli, tanpa label dan tanpa dipisah.
+  const DOT_ZOOM = 10;
+  const dotMode = () => map.getZoom() < DOT_ZOOM;
   function iconFor(s) {
     const cls = A.statusClass(s);
+    if (dotMode()) return L.divIcon({
+      className: "map-marker map-dot" + (selected === s.code ? " selected" : ""),
+      html: `<span class="mdot pin-${cls}" title="${A.esc(s.name)}"></span>`,
+      iconSize: [16, 16], iconAnchor: [8, 8], popupAnchor: [0, -8],
+    });
     return L.divIcon({
       className: "map-marker" + (selected === s.code ? " selected" : ""),
       html: `<span class="pin pin-${cls}" title="${A.esc(s.name)}">${kindIcon(s)}</span><span class="mk-label mk-${cls}"><span class="mk-val">${s.elevation == null ? "-" : A.fmt(s.elevation, 2) + " m"}</span></span>`,
@@ -162,6 +170,7 @@
         select(s.code, false);
         loadChart(s.code);
       });
+      m.on("dblclick", () => { location.href = `/monitoring/${encodeURIComponent(s.code)}`; });
       m.on("popupclose", () => { if (selected === s.code) select(null, false); });
       m.addTo(map);
       markers.set(s.code, m);
@@ -321,6 +330,10 @@
     const b = e.target.closest("button[data-code]");
     if (b) select(b.dataset.code, true);
   });
+  listEl.addEventListener("dblclick", (e) => {
+    const b = e.target.closest("button[data-code]");
+    if (b) location.href = `/monitoring/${encodeURIComponent(b.dataset.code)}`;
+  });
   searchEl.addEventListener("input", renderList);
   document.querySelectorAll(".chip[data-kind]").forEach((c) => c.addEventListener("click", () => {
     document.querySelectorAll(".chip[data-kind]").forEach((x) => x.classList.toggle("active", x === c));
@@ -348,10 +361,94 @@
   panels.stations = setupPanel("map-panel", "panel-toggle", "station-open", false, () => { if (isMobile()) panels.notif(true, false); });
   panels.notif = setupPanel("notification-panel", "notification-toggle", "notification-open", isMobile(), () => { if (isMobile()) panels.stations(true, false); });
 
+  // ---- Lebar panel bisa digeser (desktop), disimpan di browser ----
+  const mapPage = document.querySelector(".map-page");
+  document.querySelectorAll(".panel-resize").forEach((h) => {
+    const v = h.dataset.var, key = "awlr-" + v;
+    const saved = parseInt(localStorage.getItem(key), 10);
+    if (saved) mapPage.style.setProperty(v, saved + "px");
+    h.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      h.setPointerCapture(e.pointerId);
+      const panel = h.parentElement, startX = e.clientX, startW = panel.offsetWidth, dir = h.dataset.dir === "left" ? -1 : 1;
+      const move = (ev) => {
+        const w = Math.max(300, Math.min(Math.round(startW + dir * (ev.clientX - startX)), Math.round(window.innerWidth * 0.45)));
+        mapPage.style.setProperty(v, w + "px");
+      };
+      const up = () => {
+        h.removeEventListener("pointermove", move);
+        localStorage.setItem(key, parseInt(getComputedStyle(mapPage).getPropertyValue(v), 10));
+        map.invalidateSize();
+      };
+      h.addEventListener("pointermove", move);
+      h.addEventListener("pointerup", up, { once: true });
+    });
+    h.addEventListener("dblclick", () => { mapPage.style.removeProperty(v); localStorage.removeItem(key); });
+  });
+
+  // ---- Dialog semua stasiun: kotak atau tabel, dengan halaman ----
+  const allDlg = document.getElementById("all-stations");
+  const allBody = document.getElementById("all-body");
+  const allPager = document.getElementById("all-pager");
+  let allView = localStorage.getItem("awlr-all-view") === "table" ? "table" : "grid";
+  let allPage = 1;
+  const PER_PAGE = 12;
+  function renderAllDialog() {
+    if (!allDlg.open) return;
+    const q = document.getElementById("all-search").value.trim().toLowerCase();
+    const items = [...stations.values()]
+      .filter((s) => !q || (s.name + " " + s.code + " " + (s.location || "")).toLowerCase().includes(q))
+      .sort((a, b) => severity(b) - severity(a) || a.name.localeCompare(b.name));
+    const pages = Math.max(1, Math.ceil(items.length / PER_PAGE));
+    allPage = Math.min(allPage, pages);
+    const rows = items.slice((allPage - 1) * PER_PAGE, allPage * PER_PAGE);
+    document.querySelectorAll("#all-view .seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === allView));
+    document.getElementById("all-count").textContent = `${items.length} stasiun`;
+    const info = (s) => {
+      const cls = A.statusClass(s);
+      const status = s.online ? (s.alert ? s.alertLabel : (s.thresholds && s.thresholds.length ? "Normal" : "Online")) : "Offline";
+      return { cls, status, elev: s.elevation == null ? "-" : A.fmt(s.elevation, 2), url: `/monitoring/${encodeURIComponent(s.code)}` };
+    };
+    if (!rows.length) {
+      allBody.innerHTML = '<p class="empty-inline">Tidak ada stasiun yang cocok.</p>';
+    } else if (allView === "table") {
+      allBody.innerHTML = `<div class="table-wrap"><table class="table table-stack"><thead><tr><th>Stasiun</th><th>Kode</th><th>Lokasi</th><th>Jenis</th><th class="num">Elevasi</th><th>Status</th><th>Data terakhir</th></tr></thead><tbody>${rows.map((s) => {
+        const i = info(s);
+        return `<tr><td data-label="Stasiun"><a href="${i.url}"><strong>${A.esc(s.name)}</strong></a></td><td data-label="Kode" class="mono">${A.esc(s.code)}</td><td data-label="Lokasi">${A.esc(s.location || "-")}</td><td data-label="Jenis">${s.kind === "gate" ? "Pintu" : "Monitoring"}</td><td data-label="Elevasi" class="num">${i.elev} m</td><td data-label="Status"><span class="sl-status st-${i.cls}">${A.esc(i.status)}</span></td><td data-label="Data terakhir">${A.esc(A.timeAgo(s.lastSeen))}</td></tr>`;
+      }).join("")}</tbody></table></div>`;
+    } else {
+      allBody.innerHTML = `<div class="all-grid">${rows.map((s) => {
+        const i = info(s);
+        return `<a class="sl-card all-card" href="${i.url}"><span class="sl-top"><span class="sl-kind pin-${i.cls}">${kindIcon(s)}</span><span class="sl-title"><strong>${A.esc(s.name)}</strong><small>${A.esc(s.location || s.code)}</small></span><span class="sl-status st-${i.cls}">${A.esc(i.status)}</span></span><span class="sl-big"><span class="sl-val">${i.elev}</span><small>m</small></span><span class="sl-foot"><span>${A.esc(s.code)}</span><span>${A.esc(A.timeAgo(s.lastSeen))}</span></span></a>`;
+      }).join("")}</div>`;
+    }
+    allPager.hidden = pages < 2;
+    allPager.innerHTML = `<button type="button" class="btn btn-ghost btn-sm" data-page="${allPage - 1}" ${allPage < 2 ? "disabled" : ""}>Sebelumnya</button><span class="pager-info">Halaman ${allPage} dari ${pages}</span><button type="button" class="btn btn-ghost btn-sm" data-page="${allPage + 1}" ${allPage >= pages ? "disabled" : ""}>Berikutnya</button>`;
+  }
+  document.getElementById("show-all").addEventListener("click", () => { allPage = 1; allDlg.showModal(); renderAllDialog(); });
+  document.getElementById("all-close").addEventListener("click", () => allDlg.close());
+  allDlg.addEventListener("click", (e) => { if (e.target === allDlg) allDlg.close(); });
+  document.getElementById("all-search").addEventListener("input", () => { allPage = 1; renderAllDialog(); });
+  document.getElementById("all-view").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-view]");
+    if (!b) return;
+    allView = b.dataset.view;
+    localStorage.setItem("awlr-all-view", allView);
+    renderAllDialog();
+  });
+  allPager.addEventListener("click", (e) => { const b = e.target.closest("[data-page]"); if (b && !b.disabled) { allPage = +b.dataset.page; renderAllDialog(); } });
+
   // Pisahkan penanda yang terlalu dekat, dengan garis menuju koordinat aslinya.
+  let lastDot = null;
   function layoutMarkers() {
     const occupied = [];
     markerLinks.clearLayers();
+    const dots = dotMode();
+    if (dots !== lastDot) { lastDot = dots; markers.forEach((m, code) => stations.has(code) && m.setIcon(iconFor(stations.get(code)))); }
+    if (dots) {
+      markers.forEach((m, code) => { const s = stations.get(code); if (s && !m.getLatLng().equals([s.lat, s.lng])) m.setLatLng([s.lat, s.lng]); });
+      return;
+    }
     const items = [...stations.values()].sort((a, b) => a.code.localeCompare(b.code));
     for (const s of items) {
       const marker = markers.get(s.code);
@@ -392,7 +489,7 @@
   layoutMarkers();
 
   // ---- Realtime ----
-  A.on("station", (s) => { const previous = stations.get(s.code); stations.set(s.code, s); pushLive(s); upsertMarker(s); if (!previous || previous.lat !== s.lat || previous.lng !== s.lng) layoutMarkers(); renderList(); renderSummary(); });
+  A.on("station", (s) => { const previous = stations.get(s.code); stations.set(s.code, s); pushLive(s); upsertMarker(s); if (!previous || previous.lat !== s.lat || previous.lng !== s.lng) layoutMarkers(); renderList(); renderSummary(); renderAllDialog(); });
   A.on("station_removed", (d) => { stations.delete(d.code); renderAll(); });
   A.on("reconnect", async () => {
     try {
