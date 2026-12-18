@@ -397,24 +397,29 @@
   applyRange();
 
   // ================= Pintu air =================
-  const MODE_TEXT = { AUTO: "Otomatis", REMOTE: "Dari web", LOCAL: "Dari panel di lapangan" };
-  const GATE_TEXT = { OPEN: "Terbuka penuh", CLOSED: "Tertutup", OPENING: "Sedang membuka", CLOSING: "Sedang menutup", STOPPED: "Berhenti di tengah", MOVING: "Bergerak", FAULT: "Gangguan" };
-  const MOTOR_TEXT = { STOP: "Diam", OPEN: "Membuka", CLOSE: "Menutup" };
   let commands = pd.commands || [];
   let busy = false;
+
+  // Hasil Simpan Aturan dari server (?aturan=terkirim|gagal), lalu bersihkan URL.
+  (() => {
+    const url = new URL(location.href);
+    const res = url.searchParams.get("aturan");
+    const el = document.getElementById("sp-result");
+    if (!res || !el) return;
+    const ok = res === "terkirim";
+    el.textContent = ok ? "Terkirim" : "Gagal";
+    el.classList.add(ok ? "ok" : "err");
+    el.hidden = false;
+    url.searchParams.delete("aturan");
+    history.replaceState(null, "", url);
+  })();
 
   function renderGate() {
     if (!isGate) return;
     const g = st.gate || {};
     const set = (k, v) => document.querySelectorAll(`[data-gate="${k}"]`).forEach((el) => { el.textContent = v; });
-    set("mode", MODE_TEXT[g.mode] || "Belum ada data");
-    set("status", GATE_TEXT[g.status] || g.status || "-");
-    set("motor", MOTOR_TEXT[g.motor] || g.motor || "-");
-    set("limits", g.limitOpen ? "Terbuka penuh" : g.limitClose ? "Tertutup rapat" : "Belum mentok");
-    set("interlock", g.interlockOk ? "Siap dipakai" : "Belum siap: " + (g.interlockReason || "-"));
     set("position", g.position == null ? "-" : A.fmt(g.position, 0) + "%");
     set("moving", g.motor === "OPEN" ? "Sedang membuka" : g.motor === "CLOSE" ? "Sedang menutup" : "");
-    set("applied", g.settingsApplied == null ? "belum ada kabar" : g.settingsApplied ? "sudah dipakai" : "sedang dikirim");
 
     // Aturan tombol (sama dengan pemeriksaan di server)
     let reason = "";
@@ -422,7 +427,7 @@
     if (!st.online) reason = "Stasiun offline. Kendali dinonaktifkan sampai perangkat kembali mengirim data.";
     else if (!g.mode) reason = "Menunggu kabar dari alat di lapangan.";
     else if (g.mode === "LOCAL") reason = "Pintu sedang mode LOCAL, dikendalikan dari panel di lapangan. Web hanya memantau.";
-    else if (g.mode === "AUTO") reason = "Pintu sedang diatur otomatis. Pilih \"Dari web\" di kanan atas kalau ingin menggerakkan pintu sendiri.";
+    else if (g.mode === "AUTO") reason = "Pintu sedang diatur otomatis. Pilih \"Manual\" di kanan atas kalau ingin menggerakkan pintu sendiri.";
     else if (!g.interlockOk) reason = "Alat di lapangan belum siap: " + (g.interlockReason || "") + ".";
     const note = document.getElementById("lock-note");
     note.hidden = !reason;
@@ -489,7 +494,7 @@
     document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
       const m = b.dataset.mode;
       if (st.gate && st.gate.mode === m) return;
-      const txt = m === "AUTO" ? "Pindah ke Otomatis? Pintu akan dibuka dan ditutup sendiri mengikuti tinggi air." : "Pindah ke Dari web? Pintu hanya bergerak kalau Anda menekan tombol di halaman ini.";
+      const txt = m === "AUTO" ? "Pindah ke Otomatis? Pintu akan dibuka dan ditutup sendiri mengikuti tinggi air." : "Pindah ke Manual? Pintu hanya bergerak kalau Anda menekan tombol di halaman ini.";
       send("SET_MODE", m, txt);
     }));
     document.querySelectorAll("[data-cmd]").forEach((b) => b.addEventListener("click", () => {
@@ -565,7 +570,8 @@
 
     const host = document.getElementById("g3d");
     let drag = null;
-    host.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, rx: view.rx, ry: view.ry }; host.setPointerCapture(e.pointerId); });
+    host.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) return; // tombol di atas gambar tetap bisa diklik
+      drag = { x: e.clientX, y: e.clientY, rx: view.rx, ry: view.ry }; host.setPointerCapture(e.pointerId); });
     host.addEventListener("pointermove", (e) => {
       if (!drag) return;
       view.ry = drag.ry + (e.clientX - drag.x) * 0.4;
@@ -711,7 +717,7 @@
     if (s.elev != null && s.elev <= 0.02) midE = CV.base + 16; // kering: label elevasi di bawah dasar, tanpa panah yg bertumpuk
     $("cv-t-dist").setAttribute("y", midD - 1); $("cv-c-dist").setAttribute("y", midD + 12);
     $("cv-t-elev").setAttribute("y", midE - 1); $("cv-c-elev").setAttribute("y", midE + 12);
-    vis.classList.toggle("is-dry", s.water >= CV.base - 0.1);
+    vis.classList.toggle("is-dry", s.elev != null && s.elev <= 0.02);
   }
   function cvDraw(height, elevation) {
     // Skala dari tinggi yang sedang DIPRATINJAU: panjang garis tinggi/jarak/elevasi
@@ -719,7 +725,8 @@
     // hanya permukaan air (dan ujung dimensi jarak) yang bergerak di dalamnya.
     const scale = (CV.base - CV.sensor) / (height > 0 ? height : 5);
     const clampDraw = (y) => Math.max(CV.bank, Math.min(CV.base, y)); // batas maksimum gambar = bibir sungai
-    const water = clampDraw(CV.base - elevation * scale);
+    // Elevasi 0 tetap digambar sebagai lapisan air tipis (3 px) agar riaknya terlihat.
+    const water = Math.min(clampDraw(CV.base - elevation * scale), CV.base - 3);
     // Jarak bacaan selalu berakhir di permukaan air hasil pratinjau: elevasi 0 -> sampai dasar,
     // dan panjangnya sama dengan garis tinggi sensor (keduanya jarak sensor ke dasar).
     const raw = water;

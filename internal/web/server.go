@@ -125,6 +125,7 @@ func (s *Server) Routes() http.Handler {
 				r.Post("/pengguna/baru", s.userCreate)
 				r.Get("/pengguna/{id}", s.userEdit)
 				r.Post("/pengguna/{id}", s.userUpdate)
+				r.Post("/pengguna/{id}/hapus", s.userDelete)
 				r.Post("/pengaturan", s.settingsSubmit)
 				r.Get("/log-aktivitas", s.auditPage)
 			})

@@ -288,7 +288,7 @@ func (s *Service) SendCommand(ctx context.Context, user *store.User, st *store.S
 	case "SET_MODE":
 		value = strings.ToUpper(value)
 		if value != "AUTO" && value != "REMOTE" {
-			return nil, reject("Pilih Otomatis atau Dari web.")
+			return nil, reject("Pilih Otomatis atau Manual.")
 		}
 		if mode == "LOCAL" {
 			return nil, reject("Pintu sedang diatur dari panel di lapangan. Ubah dari panel tersebut.")
@@ -299,7 +299,7 @@ func (s *Service) SendCommand(ctx context.Context, user *store.User, st *store.S
 		val = &value
 	case "OPEN", "CLOSE", "SET_POSITION":
 		if mode != "REMOTE" {
-			return nil, reject("Pilih \"Dari web\" terlebih dahulu untuk menggerakkan pintu dari halaman ini.")
+			return nil, reject("Pilih \"Manual\" terlebih dahulu untuk menggerakkan pintu dari halaman ini.")
 		}
 		if st.Live.InterlockOK != nil && !*st.Live.InterlockOK {
 			code := 0
@@ -468,9 +468,9 @@ func modeLabel(m string) string {
 	case "AUTO":
 		return "Otomatis"
 	case "REMOTE":
-		return "Dari web"
+		return "Manual"
 	case "LOCAL":
-		return "Dari panel lapangan"
+		return "Manual di panel lapangan"
 	}
 	return m
 }

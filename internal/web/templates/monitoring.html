@@ -134,7 +134,7 @@
             <div><h3>Pintu Air</h3><p class="help">Geser gambar untuk memutar. Alat di lapangan selalu memeriksa keamanan sebelum pintu bergerak.</p></div>
             <div class="seg seg-lg" role="group" aria-label="Cara mengatur pintu">
               <button type="button" class="seg-btn" data-mode="AUTO" title="Pintu dibuka dan ditutup sendiri mengikuti tinggi air">Otomatis</button>
-              <button type="button" class="seg-btn" data-mode="REMOTE" title="Pintu digerakkan lewat tombol di halaman ini">Dari web</button>
+              <button type="button" class="seg-btn" data-mode="REMOTE" title="Pintu digerakkan lewat tombol di halaman ini">Manual</button>
             </div>
           </div>
           <div class="g3d" id="g3d" aria-label="Model tiga dimensi pintu air">
@@ -165,13 +165,6 @@
             <div class="g3d-labels"><span>Hulu</span><span>Hilir</span></div>
           </div>
 
-          <dl class="gate-stats">
-            <div><dt>Diatur</dt><dd data-gate="mode">-</dd></div>
-            <div><dt>Keadaan pintu</dt><dd data-gate="status">-</dd></div>
-            <div><dt>Gerakan</dt><dd data-gate="motor">-</dd></div>
-            <div><dt>Posisi ujung</dt><dd data-gate="limits">-</dd></div>
-            <div><dt>Alat di lapangan</dt><dd data-gate="interlock">-</dd></div>
-          </dl>
 
           <div class="lock-note" id="lock-note" hidden>{{icon "info"}}<span></span></div>
 
@@ -190,7 +183,7 @@
 
           <form method="post" action="/monitoring/{{$s.Code}}/setpoint" class="form gate-sp" data-confirm="Simpan aturan baru dan kirim ke alat di lapangan?">
             <input type="hidden" name="_csrf" value="{{.CSRF}}">
-            <div class="gate-sp-head"><h4>Aturan Buka-Tutup Otomatis</h4><span class="help">Di alat lapangan: <strong data-gate="applied">-</strong></span></div>
+            <div class="gate-sp-head"><h4>Aturan Buka-Tutup Otomatis</h4></div>
             <div class="gate-sp-fields">
               <label class="field"><span class="label">Buka pintu jika air lebih dari</span><div class="input-unit"><input name="auto_sp_high" inputmode="decimal" value="{{inputNum $s.AutoSPHigh}}"><span>m</span></div></label>
               <label class="field"><span class="label">Tutup pintu jika air kurang dari</span><div class="input-unit"><input name="auto_sp_low" inputmode="decimal" value="{{inputNum $s.AutoSPLow}}"><span>m</span></div></label>
@@ -199,7 +192,7 @@
             </div>
             <div class="gate-sp-foot">
               <span class="help">Berlaku saat pintu diatur Otomatis. Tinggi air diukur dari dasar saluran. Kosongkan dua kolom tinggi air kalau tidak ingin pintu bergerak sendiri.</span>
-              <button class="btn btn-primary" type="submit">{{icon "check"}} Simpan Aturan</button>
+              <div class="sp-send"><span class="sp-result" id="sp-result" role="status" hidden></span><button class="btn btn-primary" type="submit">{{icon "check"}} Simpan Aturan</button></div>
             </div>
           </form>
         </div>
@@ -258,21 +251,21 @@
                 <ellipse class="cv-ripple cv-ripple-2" cx="0" cy="0" rx="26" ry="4"/>
               </g>
               <!-- Tiang + lengan + panel + kotak kontrol: POSISI TETAP, tidak bergerak mengikuti nilai.
-                   Kotak kontrol di samping tiang (x=406) supaya tiang terlihat utuh dari panel sampai bank. -->
-              <path class="cv-arm" id="cv-mast" d="M382 190 V46"/>
+                   Kotak kontrol menempel di tiang, digambar lebih dulu agar ada di belakang lengan. -->
+              <g id="cv-box" transform="translate(382 104)">
+                <rect class="cv-sensor" x="-14" y="-18" width="28" height="38" rx="4"/>
+                <circle class="cv-led" cx="0" cy="-8" r="2.2"/>
+                <path class="cv-panel-grid" d="M-14 4 H14"/>
+              </g>
+              <path class="cv-arm" id="cv-mast" d="M382 174 V46"/>
+              <rect class="cv-foot" x="372" y="170" width="20" height="6" rx="1.5"/>
               <path class="cv-arm" id="cv-arm-h" d="M382 102 H271"/>
               <path class="cv-arm cv-brace" id="cv-brace" d="M382 68 L330 102"/>
               <g id="cv-panel" transform="translate(382 38) rotate(-16)">
                 <rect class="cv-panel" x="-36" y="-10" width="72" height="20" rx="3"/>
                 <path class="cv-panel-grid" d="M-18 -10 V10 M0 -10 V10 M18 -10 V10 M-36 0 H36"/>
               </g>
-              <path id="cv-cable" class="cv-cable" d="M257 98 C300 84 360 104 398 134"/>
-              <g id="cv-box" transform="translate(406 150)">
-                <path class="cv-box-link" d="M-24 0 H-14"/>
-                <rect class="cv-sensor" x="-14" y="-18" width="28" height="38" rx="4"/>
-                <circle class="cv-led" cx="0" cy="-8" r="2.2"/>
-                <path class="cv-panel-grid" d="M-14 4 H14"/>
-              </g>
+              <path id="cv-cable" class="cv-cable" d="M257 98 C290 70 340 66 372 88"/>
               <!-- Sensor ultrasonik di tengah sungai: bodi silinder, cone pemancar bawah, bracket ke lengan (tetap) -->
               <g id="cv-sensor-g" transform="translate(257 132)">
                 <rect class="cv-sensor" x="-10" y="-34" width="20" height="8" rx="3"/>

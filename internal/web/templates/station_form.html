@@ -25,7 +25,7 @@
           <label class="radio-card"><input type="radio" name="kind" value="awlr" {{if ne $s.Kind "gate"}}checked{{end}}>
             <span><strong>AWLR Monitoring</strong><small>Hanya memantau elevasi muka air.</small></span></label>
           <label class="radio-card"><input type="radio" name="kind" value="gate" {{if eq $s.Kind "gate"}}checked{{end}}>
-            <span><strong>AWLR Pintu Otomatis</strong><small>Memantau elevasi dan mengendalikan pintu air lewat PLC.</small></span></label>
+            <span><strong>AWLR Pintu Otomatis</strong><small>Memantau tinggi air dan menggerakkan pintu air dari jarak jauh.</small></span></label>
         </div>
         {{with index $e "kind"}}<span class="help err">{{.}}</span>{{end}}
       </div>
@@ -87,27 +87,27 @@
     </section>
 
     <section class="card" id="pintu" data-gate-only {{if ne $s.Kind "gate"}}hidden{{end}}>
-      <div class="card-head"><div><h3>Pengaturan Pintu Otomatis</h3><p class="help">Dikirim ke PLC saat disimpan. Konfirmasi dari PLC tampil di tab Pintu Air.</p></div></div>
+      <div class="card-head"><div><h3>Aturan Buka-Tutup Otomatis</h3><p class="help">Dikirim ke alat di lapangan saat disimpan. Statusnya bisa dilihat di tab Pintu Air.</p></div></div>
       <div class="field-row">
         <label class="field {{if index $e "auto_sp_high"}}has-error{{end}}">
-          <span class="label">Batas atas elevasi mode AUTO (m)</span>
+          <span class="label">Buka pintu jika air lebih dari (m)</span>
           <div class="input-unit"><input name="auto_sp_high" value="{{inputNum $s.AutoSPHigh}}" inputmode="decimal"><span>m</span></div>
-          {{with index $e "auto_sp_high"}}<span class="help err">{{.}}</span>{{else}}<span class="help">Di atas nilai ini PLC membuka pintu bertahap.</span>{{end}}
+          {{with index $e "auto_sp_high"}}<span class="help err">{{.}}</span>{{else}}<span class="help">Saat mode Otomatis, pintu dibuka sedikit demi sedikit bila air melewati tinggi ini.</span>{{end}}
         </label>
         <label class="field {{if index $e "auto_sp_low"}}has-error{{end}}">
-          <span class="label">Batas bawah elevasi mode AUTO (m)</span>
+          <span class="label">Tutup pintu jika air kurang dari (m)</span>
           <div class="input-unit"><input name="auto_sp_low" value="{{inputNum $s.AutoSPLow}}" inputmode="decimal"><span>m</span></div>
-          {{with index $e "auto_sp_low"}}<span class="help err">{{.}}</span>{{else}}<span class="help">Di bawah nilai ini PLC menutup pintu bertahap.</span>{{end}}
+          {{with index $e "auto_sp_low"}}<span class="help err">{{.}}</span>{{else}}<span class="help">Saat mode Otomatis, pintu ditutup sedikit demi sedikit bila air di bawah tinggi ini.</span>{{end}}
         </label>
       </div>
       <div class="field-row">
         <label class="field {{if index $e "gate_min"}}has-error{{end}}">
-          <span class="label">Bukaan minimum (%)</span>
+          <span class="label">Bukaan paling kecil (%)</span>
           <div class="input-unit"><input name="gate_min" value="{{inputF $s.GateMin}}" inputmode="decimal"><span>%</span></div>
           {{with index $e "gate_min"}}<span class="help err">{{.}}</span>{{else}}<span class="help">Pintu tidak akan ditutup lebih rendah dari nilai ini.</span>{{end}}
         </label>
         <label class="field {{if index $e "gate_max"}}has-error{{end}}">
-          <span class="label">Bukaan maksimum (%)</span>
+          <span class="label">Bukaan paling besar (%)</span>
           <div class="input-unit"><input name="gate_max" value="{{inputF $s.GateMax}}" inputmode="decimal"><span>%</span></div>
           {{with index $e "gate_max"}}<span class="help err">{{.}}</span>{{else}}<span class="help">Pintu tidak akan dibuka lebih tinggi dari nilai ini.</span>{{end}}
         </label>

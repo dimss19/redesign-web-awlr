@@ -75,116 +75,154 @@ func (s *Server) stationEdit(w http.ResponseWriter, r *http.Request) {
 var codeRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{1,31}$`)
 
 // readStationForm membaca dan memvalidasi isian form stasiun.
+// formReader membaca isian form dan mengumpulkan pesan kesalahan per kolom.
+type formReader struct {
+	r    *http.Request
+	errs map[string]string
+}
+
+func newFormReader(r *http.Request) *formReader { return &formReader{r: r, errs: map[string]string{}} }
+
+func (f *formReader) str(k string) string { return strings.TrimSpace(f.r.PostFormValue(k)) }
+
+func (f *formReader) on(k string) bool { return f.r.PostFormValue(k) == "1" }
+
+// optNum: angka opsional (kosong = nil).
+func (f *formReader) optNum(k, label string) *float64 {
+	v := f.str(k)
+	if v == "" {
+		return nil
+	}
+	n, err := parseNum(v)
+	if err != nil {
+		f.errs[k] = label + " harus berupa angka."
+		return nil
+	}
+	return &n
+}
+
+// reqNum: angka wajib dalam rentang min..max.
+func (f *formReader) reqNum(k, label string, min, max float64) float64 {
+	n, err := parseNum(f.str(k))
+	if err != nil {
+		f.errs[k] = label + " wajib diisi dengan angka."
+		return 0
+	}
+	if n < min || n > max {
+		f.errs[k] = label + " harus antara " + fmtNum(min, 0) + " dan " + fmtNum(max, 0) + "."
+	}
+	return n
+}
+
+// first: pesan kesalahan pertama menurut urutan kolom.
+func (f *formReader) first(keys ...string) string {
+	for _, k := range keys {
+		if m := f.errs[k]; m != "" {
+			return m
+		}
+	}
+	return ""
+}
+
 func (s *Server) readStationForm(r *http.Request, st *store.Station, isNew bool) map[string]string {
-	errs := map[string]string{}
-	f := func(k string) string { return strings.TrimSpace(r.PostFormValue(k)) }
-	optNum := func(k, label string) *float64 {
-		v := f(k)
-		if v == "" {
-			return nil
-		}
-		n, err := parseNum(v)
-		if err != nil {
-			errs[k] = label + " harus berupa angka."
-			return nil
-		}
-		return &n
-	}
-	reqNum := func(k, label string, min, max float64) float64 {
-		n, err := parseNum(f(k))
-		if err != nil {
-			errs[k] = label + " wajib diisi dengan angka."
-			return 0
-		}
-		if n < min || n > max {
-			errs[k] = label + " harus antara " + fmtNum(min, 0) + " dan " + fmtNum(max, 0) + "."
-		}
-		return n
-	}
-	st.Code = strings.ToUpper(f("code"))
-	if !codeRe.MatchString(st.Code) {
-		errs["code"] = "Kode 2-32 karakter: huruf, angka, tanda - atau _ (tanpa spasi)."
-	} else if exists, err := s.Store.CodeExists(r.Context(), st.Code, st.ID); err == nil && exists {
-		errs["code"] = "Kode sudah dipakai stasiun lain."
-	}
-	st.Name = f("name")
-	if st.Name == "" || len(st.Name) > 100 {
-		errs["name"] = "Nama stasiun wajib diisi (maksimal 100 karakter)."
-	}
-	st.Kind = f("kind")
-	if st.Kind != store.KindAWLR && st.Kind != store.KindGate {
-		errs["kind"] = "Pilih jenis stasiun."
-		st.Kind = store.KindAWLR
-	}
-	st.Location = f("location")
-	if len(st.Location) > 200 {
-		errs["location"] = "Keterangan lokasi maksimal 200 karakter."
-	}
-	if lat, lng, err := parseCoordInput(r.Context(), f("coord")); err != nil {
-		errs["coord"] = err.Error()
-	} else {
-		st.Latitude, st.Longitude = lat, lng
-	}
+	f := newFormReader(r)
+	s.readStationInfo(f, st)
 	if isNew {
-		st.SensorHeight = reqNum("sensor_height", "Tinggi sensor ke dasar", 0, 1000)
-		if v := f("level_offset_cm"); v != "" {
-			st.LevelOffset = reqNum("level_offset_cm", "Koreksi", -10000, 10000) / 100
-		} else {
-			st.LevelOffset = 0
+		st.SensorHeight = f.reqNum("sensor_height", "Tinggi sensor ke dasar", 0, 1000)
+		st.LevelOffset = 0
+		if f.str("level_offset_cm") != "" {
+			st.LevelOffset = f.reqNum("level_offset_cm", "Koreksi", -10000, 10000) / 100
 		}
 	}
-	st.AlertEnabled = r.PostFormValue("alert_enabled") == "1"
-	st.WaspadaOn = r.PostFormValue("waspada_on") == "1"
-	st.SiagaOn = r.PostFormValue("siaga_on") == "1"
-	st.AwasOn = r.PostFormValue("awas_on") == "1"
-	st.WaspadaLevel = optNum("waspada_level", "Batas Waspada")
-	st.SiagaLevel = optNum("siaga_level", "Batas Siaga")
-	st.AwasLevel = optNum("awas_level", "Batas Awas")
-	if st.AlertEnabled {
-		check := func(on bool, v *float64, k, label string) {
-			if on && v == nil && errs[k] == "" {
-				errs[k] = "Isi batas " + label + " atau matikan tingkat ini."
-			}
-		}
-		check(st.WaspadaOn, st.WaspadaLevel, "waspada_level", "Waspada")
-		check(st.SiagaOn, st.SiagaLevel, "siaga_level", "Siaga")
-		check(st.AwasOn, st.AwasLevel, "awas_level", "Awas")
-		if !st.WaspadaOn && !st.SiagaOn && !st.AwasOn {
-			errs["alert_enabled"] = "Aktifkan minimal satu tingkat, atau matikan batas siaga."
-		}
-		order := []struct {
-			on bool
-			v  *float64
-			k  string
-		}{{st.WaspadaOn, st.WaspadaLevel, "waspada_level"}, {st.SiagaOn, st.SiagaLevel, "siaga_level"}, {st.AwasOn, st.AwasLevel, "awas_level"}}
-		var prev *float64
-		for _, o := range order {
-			if o.on && o.v != nil {
-				if prev != nil && *o.v <= *prev && errs[o.k] == "" {
-					errs[o.k] = "Harus lebih tinggi dari tingkat sebelumnya (Waspada < Siaga < Awas)."
-				}
-				prev = o.v
-			}
-		}
-	}
+	readThresholds(f, st)
 	if st.Kind == store.KindGate {
-		st.AutoSPHigh = optNum("auto_sp_high", "Batas atas AUTO")
-		st.AutoSPLow = optNum("auto_sp_low", "Batas bawah AUTO")
-		if (st.AutoSPHigh == nil) != (st.AutoSPLow == nil) {
-			errs["auto_sp_high"] = "Isi batas atas dan bawah sekaligus, atau kosongkan keduanya."
-		} else if st.AutoSPHigh != nil && *st.AutoSPLow >= *st.AutoSPHigh {
-			errs["auto_sp_low"] = "Batas bawah harus lebih kecil dari batas atas."
-		}
-		st.GateMin = reqNum("gate_min", "Bukaan minimum", 0, 100)
-		st.GateMax = reqNum("gate_max", "Bukaan maksimum", 0, 100)
-		if errs["gate_min"] == "" && errs["gate_max"] == "" && st.GateMin >= st.GateMax {
-			errs["gate_max"] = "Bukaan maksimum harus lebih besar dari minimum."
-		}
+		readGateRules(f, st)
 	} else {
 		st.AutoSPHigh, st.AutoSPLow, st.GateMin, st.GateMax = nil, nil, 0, 100
 	}
-	st.IsActive = r.PostFormValue("is_active") == "1"
-	return errs
+	st.IsActive = f.on("is_active")
+	return f.errs
+}
+
+// readStationInfo: kode, nama, jenis, lokasi, dan koordinat.
+func (s *Server) readStationInfo(f *formReader, st *store.Station) {
+	st.Code = strings.ToUpper(f.str("code"))
+	if !codeRe.MatchString(st.Code) {
+		f.errs["code"] = "Kode 2-32 karakter: huruf, angka, tanda - atau _ (tanpa spasi)."
+	} else if exists, err := s.Store.CodeExists(f.r.Context(), st.Code, st.ID); err == nil && exists {
+		f.errs["code"] = "Kode sudah dipakai stasiun lain."
+	}
+	st.Name = f.str("name")
+	if st.Name == "" || len(st.Name) > 100 {
+		f.errs["name"] = "Nama stasiun wajib diisi (maksimal 100 karakter)."
+	}
+	st.Kind = f.str("kind")
+	if st.Kind != store.KindAWLR && st.Kind != store.KindGate {
+		f.errs["kind"] = "Pilih jenis stasiun."
+		st.Kind = store.KindAWLR
+	}
+	st.Location = f.str("location")
+	if len(st.Location) > 200 {
+		f.errs["location"] = "Keterangan lokasi maksimal 200 karakter."
+	}
+	if lat, lng, err := parseCoordInput(f.r.Context(), f.str("coord")); err != nil {
+		f.errs["coord"] = err.Error()
+	} else {
+		st.Latitude, st.Longitude = lat, lng
+	}
+}
+
+// readThresholds: batas Waspada < Siaga < Awas untuk peringatan.
+func readThresholds(f *formReader, st *store.Station) {
+	st.AlertEnabled = f.on("alert_enabled")
+	st.WaspadaOn, st.SiagaOn, st.AwasOn = f.on("waspada_on"), f.on("siaga_on"), f.on("awas_on")
+	st.WaspadaLevel = f.optNum("waspada_level", "Batas Waspada")
+	st.SiagaLevel = f.optNum("siaga_level", "Batas Siaga")
+	st.AwasLevel = f.optNum("awas_level", "Batas Awas")
+	if !st.AlertEnabled {
+		return
+	}
+	if !st.WaspadaOn && !st.SiagaOn && !st.AwasOn {
+		f.errs["alert_enabled"] = "Aktifkan minimal satu tingkat, atau matikan batas siaga."
+	}
+	levels := []struct {
+		on    bool
+		v     *float64
+		k     string
+		label string
+	}{{st.WaspadaOn, st.WaspadaLevel, "waspada_level", "Waspada"}, {st.SiagaOn, st.SiagaLevel, "siaga_level", "Siaga"}, {st.AwasOn, st.AwasLevel, "awas_level", "Awas"}}
+	var prev *float64
+	for _, l := range levels {
+		switch {
+		case !l.on || f.errs[l.k] != "":
+		case l.v == nil:
+			f.errs[l.k] = "Isi batas " + l.label + " atau matikan tingkat ini."
+		default:
+			if prev != nil && *l.v <= *prev {
+				f.errs[l.k] = "Harus lebih tinggi dari tingkat sebelumnya (Waspada < Siaga < Awas)."
+			}
+			prev = l.v
+		}
+	}
+}
+
+// readGateRules: aturan buka-tutup otomatis dan batas bukaan pintu.
+// Dipakai form stasiun dan form aturan di tab Pintu Air.
+func readGateRules(f *formReader, st *store.Station) {
+	st.AutoSPHigh = f.optNum("auto_sp_high", "Tinggi air untuk membuka")
+	st.AutoSPLow = f.optNum("auto_sp_low", "Tinggi air untuk menutup")
+	if f.errs["auto_sp_high"] == "" && f.errs["auto_sp_low"] == "" {
+		if (st.AutoSPHigh == nil) != (st.AutoSPLow == nil) {
+			f.errs["auto_sp_high"] = "Isi kedua tinggi air sekaligus, atau kosongkan keduanya."
+		} else if st.AutoSPHigh != nil && *st.AutoSPLow >= *st.AutoSPHigh {
+			f.errs["auto_sp_low"] = "Tinggi air untuk menutup harus lebih kecil dari tinggi air untuk membuka."
+		}
+	}
+	st.GateMin = f.reqNum("gate_min", "Bukaan paling kecil", 0, 100)
+	st.GateMax = f.reqNum("gate_max", "Bukaan paling besar", 0, 100)
+	if f.errs["gate_min"] == "" && f.errs["gate_max"] == "" && st.GateMin >= st.GateMax {
+		f.errs["gate_max"] = "Bukaan paling besar harus lebih dari bukaan paling kecil."
+	}
 }
 
 func (s *Server) stationCreate(w http.ResponseWriter, r *http.Request) {

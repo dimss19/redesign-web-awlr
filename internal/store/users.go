@@ -109,6 +109,13 @@ func (st *Store) DeleteSession(ctx context.Context, tokenHash string) error {
 	return err
 }
 
+// DeleteUser menghapus akun. Sesi, akses stasiun, dan identitasnya ikut terhapus;
+// riwayat perintah, kalibrasi, dan log aktivitas tetap ada tanpa nama pemilik.
+func (st *Store) DeleteUser(ctx context.Context, id int64) error {
+	_, err := st.DB.Exec(ctx, `DELETE FROM users WHERE id=$1`, id)
+	return err
+}
+
 // DeleteUserSessions mengeluarkan user dari semua perangkat, kecuali sesi keepHash.
 func (st *Store) DeleteUserSessions(ctx context.Context, userID int64, keepHash string) error {
 	_, err := st.DB.Exec(ctx, `DELETE FROM sessions WHERE user_id=$1 AND token_hash <> $2`, userID, keepHash)

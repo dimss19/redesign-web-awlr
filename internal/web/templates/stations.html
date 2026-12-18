@@ -1,16 +1,23 @@
 {{define "content"}}
 <div class="page">
-  <div class="toolbar">
-    <p class="help">Daftar semua stasiun. Stasiun nonaktif tidak tampil di peta dan monitoring, tetapi datanya tetap tersimpan.</p>
+  <div class="list-toolbar" data-list-filter="stations">
+    <label class="search-box">{{icon "search"}}<input type="search" placeholder="Cari kode, nama, atau lokasi" aria-label="Cari stasiun" data-filter-q></label>
+    <select aria-label="Saring jenis" data-filter-by="kind">
+      <option value="">Semua jenis</option><option value="awlr">AWLR Monitoring</option><option value="gate">AWLR Pintu Otomatis</option>
+    </select>
+    <select aria-label="Saring status" data-filter-by="status">
+      <option value="">Semua status</option><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option>
+    </select>
     <a class="btn btn-primary" href="/stasiun/baru">{{icon "plus"}} Tambah Stasiun</a>
   </div>
   <section class="card">
+    <div class="card-head"><div><h3>Daftar Stasiun</h3><p class="help">Stasiun nonaktif tidak tampil di peta dan monitoring, tetapi datanya tetap tersimpan.</p></div><span class="list-count" data-filter-count>{{len .Data}} stasiun</span></div>
     <div class="table-wrap">
       <table class="table table-stack">
         <thead><tr><th>Kode</th><th>Nama</th><th>Jenis</th><th>Lokasi</th><th>Status</th><th>Batas siaga</th><th></th></tr></thead>
         <tbody>
           {{range .Data}}
-          <tr class="{{if not .S.IsActive}}row-muted{{end}}">
+          <tr class="{{if not .S.IsActive}}row-muted{{end}}" data-kind="{{.S.Kind}}" data-status="{{if .S.IsActive}}aktif{{else}}nonaktif{{end}}">
             <td class="mono">{{.S.Code}}</td>
             <td><strong>{{.S.Name}}</strong></td>
             <td>{{.S.KindLabel}}</td>
@@ -25,6 +32,7 @@
           {{else}}
           <tr><td colspan="7"><div class="empty-inline">{{icon "pin"}} Belum ada stasiun. Klik Tambah Stasiun untuk memulai.</div></td></tr>
           {{end}}
+          <tr class="filter-empty" hidden><td colspan="7"><div class="empty-inline">{{icon "search"}} Tidak ada stasiun yang cocok dengan pencarian.</div></td></tr>
         </tbody>
       </table>
     </div>

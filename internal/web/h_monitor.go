@@ -485,37 +485,19 @@ func (s *Server) gateSetpoint(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, back, http.StatusSeeOther)
 		return
 	}
+	// Hasil kirim tampil di samping tombol Simpan Aturan: hijau "Terkirim" atau merah "Gagal".
 	failTo := func(msg string) {
 		setFlash(w, msg, true)
-		http.Redirect(w, r, back, http.StatusSeeOther)
-	}
-	opt := func(k string) (*float64, bool) {
-		if strings.TrimSpace(r.PostFormValue(k)) == "" {
-			return nil, true
-		}
-		v, err := parseNum(r.PostFormValue(k))
-		return &v, err == nil
-	}
-	hi, ok1 := opt("auto_sp_high")
-	lo, ok2 := opt("auto_sp_low")
-	gmin, err1 := parseNum(r.PostFormValue("gate_min"))
-	gmax, err2 := parseNum(r.PostFormValue("gate_max"))
-	switch {
-	case !ok1 || !ok2 || err1 != nil || err2 != nil:
-		failTo("Isi tinggi air (meter) dan bukaan (%) dengan angka, contoh 2,40.")
-		return
-	case (hi == nil) != (lo == nil):
-		failTo("Isi kedua tinggi air sekaligus, atau kosongkan keduanya.")
-		return
-	case hi != nil && *lo >= *hi:
-		failTo("Tinggi air untuk menutup harus lebih kecil dari tinggi air untuk membuka.")
-		return
-	case gmin < 0 || gmax > 100 || gmin >= gmax:
-		failTo("Bukaan harus 0 sampai 100%, dan bukaan paling besar harus lebih dari bukaan paling kecil.")
-		return
+		http.Redirect(w, r, back+"&aturan=gagal", http.StatusSeeOther)
 	}
 	old := *st
-	st.AutoSPHigh, st.AutoSPLow, st.GateMin, st.GateMax = hi, lo, gmin, gmax
+	f := newFormReader(r)
+	readGateRules(f, st)
+	if msg := f.first("auto_sp_high", "auto_sp_low", "gate_min", "gate_max"); msg != "" {
+		failTo(msg)
+		return
+	}
+	hi, lo, gmin, gmax := st.AutoSPHigh, st.AutoSPLow, st.GateMin, st.GateMax
 	if eqPtr(old.AutoSPHigh, hi) && eqPtr(old.AutoSPLow, lo) && old.GateMin == gmin && old.GateMax == gmax {
 		redirectFlash(w, r, back, "Tidak ada yang berubah.")
 		return
@@ -529,10 +511,10 @@ func (s *Server) gateSetpoint(w http.ResponseWriter, r *http.Request) {
 		"bukaan_min": gmin, "bukaan_max": gmax,
 	})
 	if err := s.Svc.PushSettings(st); err != nil {
-		failTo("Aturan tersimpan, tetapi belum sampai ke alat di lapangan (" + err.Error() + "). Simpan ulang saat stasiun online.")
+		failTo("Aturan tersimpan, tetapi gagal dikirim ke alat di lapangan (" + err.Error() + "). Simpan ulang saat stasiun online.")
 		return
 	}
-	redirectFlash(w, r, back, "Aturan tersimpan dan sedang dikirim ke alat di lapangan.")
+	http.Redirect(w, r, back+"&aturan=terkirim", http.StatusSeeOther)
 }
 
 // ---- Alarm ----

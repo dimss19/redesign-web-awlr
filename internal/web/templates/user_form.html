@@ -75,5 +75,18 @@
       <button class="btn btn-primary" type="submit">{{icon "check"}} {{if $f.IsNew}}Tambah Pengguna{{else}}Simpan Perubahan{{end}}</button>
     </div>
   </form>
+  {{if and (not $f.IsNew) (not $f.IsSelf)}}
+  <section class="card danger-zone">
+    <div class="card-head"><div><h3>Hapus Pengguna</h3><p class="help">Akun dihapus permanen dan tidak bisa masuk lagi. Riwayat perintah, kalibrasi, dan log aktivitasnya tetap tersimpan tanpa nama. Bila hanya ingin memblokir sementara, matikan "Akun aktif".</p></div></div>
+    <form method="post" action="/pengguna/{{$u.ID}}/hapus" class="form form-inline" data-confirm="Hapus akun {{$u.Name}} secara permanen?" data-danger>
+      <input type="hidden" name="_csrf" value="{{.CSRF}}">
+      <label class="field">
+        <span class="label">Ketik nama pengguna <span class="mono">{{$u.Username}}</span> untuk konfirmasi</span>
+        <input name="confirm_username" autocomplete="off" required class="mono">
+      </label>
+      <button class="btn btn-danger" type="submit">{{icon "trash"}} Hapus Permanen</button>
+    </form>
+  </section>
+  {{end}}
 </div>
 {{end}}

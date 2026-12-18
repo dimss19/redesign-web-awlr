@@ -136,6 +136,33 @@
     if (body) new MutationObserver(() => labelTable(t)).observe(body, { childList: true });
   });
 
+  // ---- Daftar pengguna/stasiun: cari teks + saring per atribut data-* baris ----
+  document.querySelectorAll("[data-list-filter]").forEach((bar) => {
+    const table = bar.parentElement.querySelector("table");
+    const count = bar.parentElement.querySelector("[data-filter-count]");
+    if (!table) return;
+    const rows = [...table.querySelectorAll("tbody tr[data-status]")];
+    const empty = table.querySelector("tr.filter-empty");
+    const unit = count ? count.textContent.replace(/^\d+\s*/, "") : "";
+    const q = bar.querySelector("[data-filter-q]");
+    const selects = [...bar.querySelectorAll("[data-filter-by]")];
+    const apply = () => {
+      const words = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      let shown = 0;
+      rows.forEach((tr) => {
+        const text = tr.textContent.toLowerCase();
+        const ok = words.every((w) => text.includes(w)) &&
+          selects.every((sel) => !sel.value || tr.dataset[sel.dataset.filterBy] === sel.value);
+        tr.hidden = !ok;
+        if (ok) shown++;
+      });
+      if (empty) empty.hidden = shown > 0 || rows.length === 0;
+      if (count) count.textContent = (shown === rows.length ? rows.length : `${shown} dari ${rows.length}`) + " " + unit;
+    };
+    bar.addEventListener("input", apply);
+    bar.addEventListener("change", apply);
+  });
+
   // ---- Form pengguna: pilihan stasiun hanya untuk Operator ----
   const roleRadios = document.querySelectorAll("input[name=role]");
   roleRadios.forEach((r) => r.addEventListener("change", () => {

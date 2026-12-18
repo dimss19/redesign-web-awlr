@@ -211,3 +211,37 @@ func (s *Server) userUpdate(w http.ResponseWriter, r *http.Request) {
 	s.audit(r, "ubah_pengguna", "user", u.Username, detail)
 	redirectFlash(w, r, "/pengguna", "Perubahan pengguna "+u.Name+" tersimpan.")
 }
+
+func (s *Server) userDelete(w http.ResponseWriter, r *http.Request) {
+	id, _ := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	u, err := s.Store.UserByID(r.Context(), id)
+	if s.notFound(w, r, err) {
+		return
+	}
+	back := "/pengguna/" + strconv.FormatInt(u.ID, 10)
+	fail := func(msg string) {
+		setFlash(w, msg, true)
+		http.Redirect(w, r, back, http.StatusSeeOther)
+	}
+	switch {
+	case u.ID == currentUser(r).ID:
+		fail("Anda tidak bisa menghapus akun sendiri.")
+		return
+	case strings.TrimSpace(r.PostFormValue("confirm_username")) != u.Username:
+		fail("Nama pengguna konfirmasi tidak cocok. Akun tidak dihapus.")
+		return
+	}
+	if u.Role == store.RoleAdmin && u.IsActive {
+		if n, _ := s.Store.CountActiveAdmins(r.Context()); n <= 1 {
+			fail("Harus ada minimal satu Administrator aktif.")
+			return
+		}
+	}
+	if err := s.Store.DeleteUser(r.Context(), u.ID); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	s.forgetUserBrand(u.ID)
+	s.audit(r, "hapus_pengguna", "user", u.Username, map[string]any{"nama": u.Name, "peran": u.Role})
+	redirectFlash(w, r, "/pengguna", "Akun "+u.Name+" sudah dihapus.")
+}

@@ -1,17 +1,24 @@
 {{define "content"}}
 <div class="page">
-  <div class="toolbar">
-    <p class="help">Operator hanya melihat stasiun yang dipilihkan untuknya.</p>
+  <div class="list-toolbar" data-list-filter="users">
+    <label class="search-box">{{icon "search"}}<input type="search" placeholder="Cari nama atau nama pengguna" aria-label="Cari pengguna" data-filter-q></label>
+    <select aria-label="Saring peran" data-filter-by="role">
+      <option value="">Semua peran</option><option value="admin">Administrator</option><option value="operator">Operator</option>
+    </select>
+    <select aria-label="Saring status" data-filter-by="status">
+      <option value="">Semua status</option><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option>
+    </select>
     <a class="btn btn-primary" href="/pengguna/baru">{{icon "plus"}} Tambah Pengguna</a>
   </div>
   <section class="card">
+    <div class="card-head"><div><h3>Daftar Pengguna</h3><p class="help">Operator hanya melihat stasiun yang dipilihkan untuknya.</p></div><span class="list-count" data-filter-count>{{len .Data.Users}} pengguna</span></div>
     <div class="table-wrap">
-      <table class="table table-stack">
+      <table class="table table-stack" id="users">
         <thead><tr><th>Nama</th><th>Nama pengguna</th><th>Peran</th><th>Stasiun</th><th>Status</th><th>Terakhir masuk ({{tz}})</th><th></th></tr></thead>
         <tbody>
           {{$counts := .Data.Counts}}{{range .Data.Users}}
-          <tr class="{{if not .IsActive}}row-muted{{end}}">
-            <td><strong>{{.Name}}</strong>{{if eq .ID $.User.ID}} <span class="muted">(Anda)</span>{{end}}</td>
+          <tr class="{{if not .IsActive}}row-muted{{end}}" data-role="{{.Role}}" data-status="{{if .IsActive}}aktif{{else}}nonaktif{{end}}">
+            <td><span><strong>{{.Name}}</strong>{{if eq .ID $.User.ID}} <span class="muted">(Anda)</span>{{end}}</span></td>
             <td class="mono">{{.Username}}</td>
             <td>{{.RoleLabel}}</td>
             <td>{{if .IsAdmin}}Semua{{else}}{{with index $counts .ID}}{{.}} stasiun{{else}}<span class="muted">Belum dipilih</span>{{end}}{{end}}</td>
@@ -20,6 +27,7 @@
             <td class="actions"><a class="btn btn-ghost btn-sm" href="/pengguna/{{.ID}}">{{icon "edit"}} Ubah</a></td>
           </tr>
           {{end}}
+          <tr class="filter-empty" hidden><td colspan="7"><div class="empty-inline">{{icon "search"}} Tidak ada pengguna yang cocok dengan pencarian.</div></td></tr>
         </tbody>
       </table>
     </div>
