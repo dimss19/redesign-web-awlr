@@ -14,7 +14,7 @@
   </form>
 
   <section class="card">
-    <div class="card-head"><div><h3>Alarm Aktif <span class="count-pill">{{len $d.Active}}</span></h3>
+    <div class="card-head"><div><h3>Alarm Aktif <span class="count-pill">{{len $d.Active}}</span> {{help "alarm"}}</h3>
       <p class="help">Kondisi yang masih terjadi saat ini.</p></div></div>
     {{if $d.Active}}
     <ul class="alarm-list">

@@ -18,6 +18,7 @@ import (
 	_ "time/tzdata"
 
 	"awlr/internal/auth"
+	"awlr/internal/backup"
 	"awlr/internal/config"
 	"awlr/internal/core"
 	"awlr/internal/db"
@@ -78,9 +79,13 @@ func run(log *slog.Logger, cfg config.Config, args []string) error {
 	svc.Start(ctx)
 	defer svc.Stop()
 
+	go backup.Nightly(ctx, log, cfg.DatabaseURL, cfg.BackupDir)
+	ws := web.New(st, svc, h, log, cfg.SecureCookie)
+	ws.DatabaseURL, ws.BackupDir = cfg.DatabaseURL, cfg.BackupDir
+	ws.LLM = web.NewLLM(cfg.LLMKey, cfg.LLMModel)
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           web.New(st, svc, h, log, cfg.SecureCookie).Routes(),
+		Handler:           ws.Routes(),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}

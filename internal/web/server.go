@@ -41,6 +41,9 @@ type Server struct {
 	Hub          *hub.Hub
 	Log          *slog.Logger
 	SecureCookie bool
+	DatabaseURL  string // untuk pg_dump
+	BackupDir    string
+	LLM          *LLM // nil = bot tanpa AI
 
 	tmplMu sync.Mutex
 	tmpls  map[string]*template.Template
@@ -111,6 +114,7 @@ func (s *Server) Routes() http.Handler {
 			r.Get("/api/stations/{code}/history", s.apiHistory)
 			r.Get("/api/stations/{code}/commands", s.apiCommands)
 			r.Post("/api/stations/{code}/command", s.apiCommand)
+			r.Post("/api/bot", s.apiBot)
 
 			r.Group(func(r chi.Router) {
 				r.Use(s.requireAdmin)
@@ -127,6 +131,8 @@ func (s *Server) Routes() http.Handler {
 				r.Post("/pengguna/{id}", s.userUpdate)
 				r.Post("/pengguna/{id}/hapus", s.userDelete)
 				r.Post("/pengaturan", s.settingsSubmit)
+				r.Post("/pengaturan/backup", s.backupCreate)
+				r.Get("/pengaturan/backup/{name}", s.backupDownload)
 				r.Get("/log-aktivitas", s.auditPage)
 			})
 		})

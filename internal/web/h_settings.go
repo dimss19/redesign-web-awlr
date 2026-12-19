@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"awlr/internal/backup"
 	"awlr/internal/core"
 	"awlr/internal/store"
 )
@@ -20,7 +21,9 @@ type settingsData struct {
 	HasPass   bool
 	Report    ReportCfg
 	OwnName   string // nama instansi milik operator (kosong = bawaan)
-	Section   string // identitas | laporan | koneksi | perangkat
+	Section   string // identitas | laporan | koneksi | perangkat | backup
+	Backups   []backup.File
+	BackupErr string
 	IsAdmin   bool
 	Stations  []*store.Station // pilihan stasiun untuk pratinjau laporan
 	Columns   []struct{ Key, Label string }
@@ -41,7 +44,7 @@ func settingsSection(r *http.Request) string {
 		return "laporan"
 	}
 	switch b {
-	case "laporan", "koneksi", "perangkat":
+	case "laporan", "koneksi", "perangkat", "backup":
 		return b
 	case "unduhan":
 		return "laporan"
@@ -58,7 +61,15 @@ func (s *Server) settingsView(r *http.Request, section string, errs map[string]s
 			own = ub.OrgName
 		}
 	}
-	return settingsData{OwnName: own, RT: rt, Connected: s.Svc.MQTTConnected(), Errors: errs, HasPass: rt.MQTTPassword != "",
+	var backups []backup.File
+	backupErr := ""
+	if section == "backup" {
+		var err error
+		if backups, err = backup.List(s.BackupDir); err != nil {
+			backupErr = err.Error()
+		}
+	}
+	return settingsData{Backups: backups, BackupErr: backupErr, OwnName: own, RT: rt, Connected: s.Svc.MQTTConnected(), Errors: errs, HasPass: rt.MQTTPassword != "",
 		Report: s.reportFor(r), Section: section, IsAdmin: currentUser(r).IsAdmin(), Stations: stations,
 		Columns: exportColumns, Accents: reportAccents, Intervals: reportIntervals}
 }

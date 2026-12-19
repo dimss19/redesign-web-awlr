@@ -63,7 +63,7 @@
         <div class="card chart-card">
         <div class="card-head">
           <div>
-            <h3>Grafik Elevasi Muka Air</h3>
+            <h3>Grafik Elevasi Muka Air {{help "grafik"}}</h3>
             <p class="help" id="range-label">24 jam terakhir</p>
           </div>
           <div class="range-tools">
@@ -104,6 +104,7 @@
             <p class="help">Data mentah sesuai rentang grafik, terbaru di atas. <span id="hist-total"></span></p>
           </div>
           <div class="btn-row">
+            {{help "unduh"}}
             <button class="btn btn-primary btn-sm" type="button" id="dl-open">{{icon "download"}} Unduh Laporan</button>
           </div>
         </div>
@@ -131,7 +132,7 @@
       <div class="calib-grid">
         <div class="card gate-card">
           <div class="card-head">
-            <div><h3>Pintu Air</h3><p class="help">Geser gambar untuk memutar. Alat di lapangan selalu memeriksa keamanan sebelum pintu bergerak.</p></div>
+            <div><h3>Pintu Air {{help "pintu"}}</h3><p class="help">Geser gambar untuk memutar. Alat di lapangan selalu memeriksa keamanan sebelum pintu bergerak.</p></div>
             <div class="seg seg-lg" role="group" aria-label="Cara mengatur pintu">
               <button type="button" class="seg-btn" data-mode="AUTO" title="Pintu dibuka dan ditutup sendiri mengikuti tinggi air">Otomatis</button>
               <button type="button" class="seg-btn" data-mode="REMOTE" title="Pintu digerakkan lewat tombol di halaman ini">Manual</button>
@@ -183,7 +184,7 @@
 
           <form method="post" action="/monitoring/{{$s.Code}}/setpoint" class="form gate-sp" data-confirm="Simpan aturan baru dan kirim ke alat di lapangan?">
             <input type="hidden" name="_csrf" value="{{.CSRF}}">
-            <div class="gate-sp-head"><h4>Aturan Buka-Tutup Otomatis</h4></div>
+            <div class="gate-sp-head"><h4>Aturan Buka-Tutup Otomatis {{help "otomatis"}}</h4></div>
             <div class="gate-sp-fields">
               <label class="field"><span class="label">Buka pintu jika air lebih dari</span><div class="input-unit"><input name="auto_sp_high" inputmode="decimal" value="{{inputNum $s.AutoSPHigh}}"><span>m</span></div></label>
               <label class="field"><span class="label">Tutup pintu jika air kurang dari</span><div class="input-unit"><input name="auto_sp_low" inputmode="decimal" value="{{inputNum $s.AutoSPLow}}"><span>m</span></div></label>
@@ -214,7 +215,7 @@
     <section class="tab-panel" data-panel="kalibrasi" {{if ne $d.Tab "kalibrasi"}}hidden{{end}}>
       <div class="calib-grid">
         <div class="card calib-vis-card">
-          <div class="card-head"><div><h3>Kalibrasi Sensor</h3><p class="help">Ubah tinggi sensor atau koreksi di bawah gambar untuk melihat pratinjau elevasi sebelum disimpan.</p></div></div>
+          <div class="card-head"><div><h3>Kalibrasi Sensor {{help "kalibrasi"}}</h3><p class="help">Ubah tinggi sensor atau koreksi di bawah gambar untuk melihat pratinjau elevasi sebelum disimpan.</p></div></div>
           <form method="post" action="/monitoring/{{$s.Code}}/kalibrasi" class="form calib-inline" id="calib-form" data-confirm="Simpan kalibrasi baru? Elevasi selanjutnya akan dihitung dengan nilai ini.">
             <input type="hidden" name="_csrf" value="{{.CSRF}}">
             <input type="hidden" name="method" id="c-method" value="manual">
@@ -343,7 +344,7 @@
 <dialog class="modal dl-dialog" id="dl-dialog" aria-labelledby="dl-title">
   <form class="modal-body form" id="dl-form" novalidate>
     <div class="all-head">
-      <div><h2 id="dl-title">Unduh Laporan</h2><span class="help">{{$s.Name}} &middot; kop dan isi mengikuti <a href="/pengaturan?bagian=laporan">Pengaturan Laporan</a></span></div>
+      <div><h2 id="dl-title">Unduh Laporan {{help "unduh"}}</h2><span class="help">{{$s.Name}} &middot; kop dan isi mengikuti <a href="/pengaturan?bagian=laporan">Pengaturan Laporan</a></span></div>
       <button class="icon-btn" type="button" data-close aria-label="Tutup">{{icon "x"}}</button>
     </div>
     <div class="field">

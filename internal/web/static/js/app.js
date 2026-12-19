@@ -194,6 +194,26 @@
       rd.readAsDataURL(f);
     });
     document.querySelectorAll('input[name=brand_logo_mode]').forEach((r) => r.addEventListener("change", () => { bp.dataset.mode = r.value; }));
+    // Form pengguna: pratinjau ikut pilihan logo bawaan / logo sendiri.
+    const choices = document.querySelectorAll("input[name=logo_choice]");
+    if (choices.length) {
+      let custom = logoIn.dataset.custom || bp.dataset.default;
+      const modeOf = () => (document.querySelector("input[name=brand_logo_mode]:checked") || {}).value || "mono";
+      const show = (url, mode) => { bp.dataset.mode = mode; bp.querySelectorAll(".bp-logo").forEach((el) => el.style.setProperty("--logo", `url("${url}")`)); };
+      const refresh = () => {
+        const own = document.querySelector("input[name=logo_choice]:checked").value === "custom";
+        show(own ? custom : bp.dataset.default, own ? modeOf() : bp.dataset.defaultMode);
+      };
+      choices.forEach((c) => c.addEventListener("change", refresh));
+      document.querySelectorAll("input[name=brand_logo_mode]").forEach((r) => r.addEventListener("change", refresh));
+      logoIn.addEventListener("change", () => {
+        const f = logoIn.files && logoIn.files[0];
+        if (!f || f.size > 1048576) return;
+        const rd = new FileReader();
+        rd.onload = () => { custom = rd.result; document.querySelector("input[name=logo_choice][value=custom]").checked = true; refresh(); };
+        rd.readAsDataURL(f);
+      });
+    }
     const nameIn = document.querySelector('input[name=brand_name]');
     if (nameIn) nameIn.addEventListener("input", () => bp.querySelectorAll(".bp-text strong").forEach((el) => { el.textContent = nameIn.value.trim() || "Nama aplikasi"; }));
   }

@@ -5,14 +5,15 @@
     <a class="snav {{if eq $d.Section "identitas"}}active{{end}}" href="/pengaturan?bagian=identitas">{{icon "user"}}<span><strong>Identitas</strong><small>{{if $d.IsAdmin}}Nama dan logo aplikasi{{else}}Logo dan nama instansi Anda{{end}}</small></span></a>
     <a class="snav {{if eq $d.Section "laporan"}}active{{end}}" href="/pengaturan?bagian=laporan">{{icon "download"}}<span><strong>Laporan &amp; Unduhan</strong><small>Kop, isi, dan format file</small></span></a>
     {{if $d.IsAdmin}}<a class="snav {{if eq $d.Section "koneksi"}}active{{end}}" href="/pengaturan?bagian=koneksi">{{icon "signal"}}<span><strong>Koneksi MQTT</strong><small>Broker dan batas offline</small></span></a>
-    <a class="snav {{if eq $d.Section "perangkat"}}active{{end}}" href="/pengaturan?bagian=perangkat">{{icon "file"}}<span><strong>Format Perangkat</strong><small>Panduan payload JSON</small></span></a>{{end}}
+    <a class="snav {{if eq $d.Section "perangkat"}}active{{end}}" href="/pengaturan?bagian=perangkat">{{icon "file"}}<span><strong>Format Perangkat</strong><small>Panduan payload JSON</small></span></a>
+    <a class="snav {{if eq $d.Section "backup"}}active{{end}}" href="/pengaturan?bagian=backup">{{icon "download"}}<span><strong>Backup Database</strong><small>Cadangan harian dan unduhan</small></span></a>{{end}}
   </nav>
   <div class="settings-body">
   {{if eq $d.Section "identitas"}}
  {{/* satu bagian tampil sesuai tab aktif */}}
   <form method="post" action="/pengaturan/identitas" enctype="multipart/form-data" class="form card" id="identitas" data-unsaved>
     <input type="hidden" name="_csrf" value="{{.CSRF}}">
-    <div class="card-head"><div>{{if $d.IsAdmin}}<h3>Identitas Bawaan</h3><p class="help">Dipakai di halaman masuk, oleh Administrator, dan oleh operator yang belum mengatur logo sendiri. Operator bisa mengganti logo dan nama instansinya sendiri dari menu Pengaturan.</p>{{else}}<h3>Identitas Anda</h3><p class="help">Logo dan nama instansi yang tampil di header, tab browser, dan laporan saat Anda masuk. Kosongkan untuk memakai identitas bawaan.</p>{{end}}</div></div>
+    <div class="card-head"><div>{{if $d.IsAdmin}}<h3>Identitas Bawaan</h3><p class="help">Dipakai di halaman masuk, oleh Administrator, dan oleh operator yang belum mengatur logo sendiri. Operator bisa mengganti logo dan nama instansinya sendiri dari menu Pengaturan.</p>{{else}}<h3>Identitas Anda {{help "identitas"}}</h3><p class="help">Logo dan nama instansi yang tampil di header, tab browser, dan laporan saat Anda masuk. Kosongkan untuk memakai identitas bawaan.</p>{{end}}</div></div>
     <div class="brand-preview" id="brand-preview" data-mode="{{.Brand.LogoMode}}">
       <div class="bp-light"><span class="bp-logo" style="--logo:url('{{.Brand.LogoURL}}')"></span><span class="bp-text"><strong>{{.Brand.Name}}</strong><small>Mode terang</small></span></div>
       <div class="bp-dark"><span class="bp-logo" style="--logo:url('{{.Brand.LogoURL}}')"></span><span class="bp-text"><strong>{{.Brand.Name}}</strong><small>Mode gelap</small></span></div>
@@ -57,7 +58,7 @@
   <form method="post" action="/pengaturan/laporan" enctype="multipart/form-data" class="form report-form" id="laporan" data-unsaved>
     <input type="hidden" name="_csrf" value="{{.CSRF}}">
     <div class="card">
-      <div class="card-head"><div><h3>Kop Laporan</h3><p class="help">{{if $d.IsAdmin}}Format bawaan untuk semua pengguna. Operator boleh membuat format sendiri.{{else if $c.Own}}Anda memakai format laporan sendiri.{{else}}Anda memakai format bawaan dari administrator. Ubah lalu simpan untuk membuat format sendiri.{{end}}</p></div></div>
+      <div class="card-head"><div><h3>Kop Laporan {{help "laporan"}}</h3><p class="help">{{if $d.IsAdmin}}Format bawaan untuk semua pengguna. Operator boleh membuat format sendiri.{{else if $c.Own}}Anda memakai format laporan sendiri.{{else}}Anda memakai format bawaan dari administrator. Ubah lalu simpan untuk membuat format sendiri.{{end}}</p></div></div>
       <div class="field">
         <span class="label">Gaya kop</span>
         <div class="choice-row">
@@ -182,6 +183,27 @@
     </div>
     <div class="form-actions"><button class="btn btn-primary" type="submit">{{icon "check"}} Simpan Pengaturan</button></div>
   </form>
+  {{else if eq $d.Section "backup"}}
+  <section class="card">
+    <div class="card-head">
+      <div><h3>Backup Database</h3><p class="help">Backup otomatis dibuat setiap hari pukul 01.00 waktu server. Disimpan 7 terakhir dan maksimal 1 GB; yang lama terhapus otomatis. Backup dibatalkan bila sisa disk server kurang dari 2 GB.</p></div>
+      <form method="post" action="/pengaturan/backup" data-confirm="Buat backup database sekarang?">
+        <input type="hidden" name="_csrf" value="{{.CSRF}}">
+        <button class="btn btn-primary" type="submit">{{icon "plus"}} Buat Backup Sekarang</button>
+      </form>
+    </div>
+    {{with $d.BackupErr}}<p class="help err">Folder backup tidak bisa dibaca: {{.}}</p>{{end}}
+    {{if $d.Backups}}
+    <table class="table table-stack">
+      <thead><tr><th>Berkas</th><th>Waktu</th><th>Ukuran</th><th></th></tr></thead>
+      <tbody>{{range $d.Backups}}
+        <tr><td class="mono" data-label="Berkas">{{.Name}}</td><td data-label="Waktu">{{fmtTime .ModTime}}</td><td data-label="Ukuran">{{mb .Size}}</td>
+          <td><a class="btn btn-ghost" href="/pengaturan/backup/{{.Name}}">{{icon "download"}} Unduh</a></td></tr>
+      {{end}}</tbody>
+    </table>
+    {{else}}<p class="empty-inline">Belum ada backup. Klik "Buat Backup Sekarang" untuk membuat yang pertama.</p>{{end}}
+    <p class="help">Simpan salinan backup di luar server (PC atau Google Drive). Cara memulihkan ada di <span class="mono">deploy/BACKUP.md</span> pada repo; pemulihan menimpa data yang ada.</p>
+  </section>
   {{else}}
   <section class="card">
     <div class="card-head"><div><h3>Format Data Perangkat</h3><p class="help">Panduan untuk programmer perangkat / PLC. Semua payload berformat JSON.</p></div></div>

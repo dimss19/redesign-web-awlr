@@ -18,6 +18,9 @@ type Config struct {
 	MQTTURL      string
 	MQTTUsername string
 	MQTTPassword string
+	BackupDir    string // folder backup database harian
+	LLMKey       string // API key OpenRouter; kosong = bot hanya kata kunci
+	LLMModel     string
 }
 
 // LoadDotEnv mengisi variabel lingkungan dari file (bila ada) tanpa menimpa yang sudah diset.
@@ -55,6 +58,9 @@ func Load() Config {
 		MQTTURL:       env("AWLR_MQTT_URL", "tcp://localhost:1884"),
 		MQTTUsername:  env("AWLR_MQTT_USERNAME", ""),
 		MQTTPassword:  env("AWLR_MQTT_PASSWORD", ""),
+		BackupDir:     env("AWLR_BACKUP_DIR", "backup"),
+		LLMKey:        os.Getenv("AWLR_LLM_KEY"),
+		LLMModel:      env("AWLR_LLM_MODEL", "nvidia/nemotron-3.5-lightning:free"),
 	}
 }
 

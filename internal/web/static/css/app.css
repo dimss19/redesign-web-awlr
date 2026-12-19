@@ -210,12 +210,13 @@ input:disabled { background: var(--bg); color: var(--muted); }
 .input-unit span { display: grid; place-items: center; padding: 0 12px; background: var(--bg); border: 1px solid var(--border-strong); border-left: 0; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; color: var(--muted); font-weight: 600; }
 .form-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 4px; }
 .form-wide .form-actions { margin-bottom: 20px; }
-.form-split { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 0 20px; align-items: start; }
+.form-split { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 0 20px; align-items: stretch; }
 .form-split > .form-actions, .form-split > input[type=hidden] { grid-column: 1 / -1; }
 .form-split:has(> .split-col[hidden]) { grid-template-columns: minmax(0, 760px); }
 .form-split:has(> .split-col[hidden]) > .form-actions { max-width: 760px; }
 .split-col { min-width: 0; display: flex; flex-direction: column; }
 .split-col[hidden] { display: none; }
+.split-col > .card:last-of-type { flex: 1; } /* kedua kolom sama tinggi */
 .account-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.4fr); gap: 20px; align-items: start; max-width: 1100px; }
 .account-grid > .card { margin: 0; }
 .form-inline { flex-direction: row; align-items: flex-end; flex-wrap: wrap; }
@@ -946,3 +947,53 @@ body, .topbar, .card, input, select, textarea, .table th, .table td { transition
   .list-toolbar .btn-primary { margin-left: 0; width: 100%; justify-content: center; }
 }
 .pw-hint:empty { display: none; }
+
+/* ---- Asisten data (bot kata kunci) ---- */
+#bot-fab[aria-expanded="true"] { background: var(--navy-700); color: #fff; border-color: var(--navy-700); }
+.bot-panel { position: fixed; right: 16px; top: 76px; z-index: 2900; width: min(380px, calc(100vw - 32px)); height: min(520px, calc(100vh - 92px)); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow), 0 12px 32px rgba(10,35,83,.18); overflow: hidden; }
+.bot-panel[hidden] { display: none; }
+.bot-head { display: flex; align-items: baseline; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+.bot-head small { color: var(--muted); }
+.bot-close { margin-left: auto; background: none; border: 0; color: var(--muted); cursor: pointer; padding: 2px; }
+.bot-close svg { width: 18px; height: 18px; }
+.bot-log { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--surface-2); }
+.bot-msg { max-width: 88%; padding: 8px 11px; border-radius: 12px; white-space: pre-wrap; line-height: 1.45; font-size: .92rem; }
+.bot-msg.me { align-self: flex-end; background: var(--navy-700); color: #fff; border-bottom-right-radius: 4px; }
+.bot-msg.bot { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+.bot-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.bot-chips button { border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); border-radius: 999px; padding: 4px 10px; font: inherit; font-size: .82rem; cursor: pointer; }
+.bot-chips button:hover { background: var(--hover); }
+.bot-form { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--border); }
+.bot-form input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; }
+@media print { .bot-panel { display: none !important; } }
+
+/* ---- Tombol panduan "?" ---- */
+.help-wrap { position: relative; display: inline-flex; vertical-align: middle; font-size: 1rem; font-weight: 400; }
+.help-btn { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--border-strong); background: var(--surface); color: var(--muted); font: 700 12px/1 inherit; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.help-btn:hover, .help-btn[aria-expanded="true"] { background: var(--navy-700); border-color: var(--navy-700); color: #fff; }
+.help-pop { position: absolute; top: 28px; left: 0; z-index: 2500; width: min(340px, calc(100vw - 24px)); padding: 12px 14px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow), 0 10px 28px rgba(10,35,83,.16); text-align: left; white-space: normal; font-size: .88rem; line-height: 1.45; letter-spacing: normal; text-transform: none; }
+.help-pop[hidden] { display: none; }
+.help-pop strong { display: block; margin-bottom: 6px; font-size: .95rem; }
+.help-pop ol { margin: 0 0 10px; padding-left: 18px; display: grid; gap: 4px; }
+.help-ask { border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); border-radius: 999px; padding: 4px 12px; font: inherit; font-size: .82rem; cursor: pointer; }
+.help-ask:hover { background: var(--hover); }
+@media print { .help-wrap { display: none !important; } }
+
+/* TerraAI: profil ala layanan pelanggan */
+.bot-head { align-items: center; gap: 10px; background: linear-gradient(135deg, var(--navy-800), var(--blue-600)); color: #fff; border-bottom: 0; }
+.bot-head .bot-close { color: rgba(255,255,255,.85); }
+.bot-id { display: flex; flex-direction: column; line-height: 1.25; }
+.bot-id small { color: rgba(255,255,255,.8); font-size: .78rem; }
+.bot-avatar { position: relative; flex: none; width: 38px; height: 38px; border-radius: 50%; background: #fff; color: var(--blue-600); display: grid; place-items: center; }
+.bot-avatar svg { width: 22px; height: 22px; }
+.bot-avatar.sm { width: 26px; height: 26px; background: var(--blue-50); border: 1px solid var(--blue-100); }
+.bot-avatar.sm svg { width: 15px; height: 15px; }
+.bot-dot { position: absolute; right: 0; bottom: 0; width: 10px; height: 10px; border-radius: 50%; background: #22c55e; border: 2px solid #fff; }
+.bot-row { display: flex; align-items: flex-end; gap: 6px; align-self: flex-start; max-width: 92%; }
+.bot-row .bot-msg { max-width: none; }
+.bot-msg.typing { display: inline-flex; gap: 4px; padding: 11px 12px; }
+.bot-msg.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: bot-blink 1.2s infinite; }
+.bot-msg.typing i:nth-child(2) { animation-delay: .2s; }
+.bot-msg.typing i:nth-child(3) { animation-delay: .4s; }
+@keyframes bot-blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .bot-msg.typing i { animation: none; opacity: .6; } }

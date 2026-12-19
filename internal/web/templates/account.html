@@ -11,7 +11,7 @@
   </section>
   <form method="post" class="form card">
     <input type="hidden" name="_csrf" value="{{.CSRF}}">
-    <div class="card-head"><div><h3>Ganti Password</h3><p class="help">Setelah diganti, sesi Anda di perangkat lain otomatis dikeluarkan.</p></div></div>
+    <div class="card-head"><div><h3>Ganti Password {{help "password"}}</h3><p class="help">Setelah diganti, sesi Anda di perangkat lain otomatis dikeluarkan.</p></div></div>
     <label class="field"><span class="label">Password saat ini</span><input name="current" type="password" autocomplete="current-password" required><span class="help">Untuk memastikan yang mengganti benar-benar Anda.</span></label>
     <label class="field"><span class="label">Password baru</span><input name="password" type="password" autocomplete="new-password" minlength="8" required><span class="help">Minimal 8 karakter. Gabungan huruf besar, huruf kecil, angka, dan simbol lebih aman.</span></label>
     <label class="field"><span class="label">Ulangi password baru</span><input name="password2" type="password" autocomplete="new-password" minlength="8" required><span class="help">Ketik sekali lagi untuk mencegah salah ketik.</span></label>

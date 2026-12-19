@@ -35,6 +35,61 @@ type userForm struct {
 	Zones    []tzZone
 	// SavedUsername: nama pengguna di database saat form ditampilkan ulang karena galat.
 	SavedUsername string
+	Logo          userLogo
+}
+
+// userLogo: pilihan logo operator yang diatur Administrator dari form pengguna.
+type userLogo struct {
+	Custom bool   // true = logo sendiri, false = logo bawaan
+	Mode   string // mono | color
+	Has    bool   // operator sudah punya logo tersimpan
+	URL    string
+	data   []byte
+	ct     string
+}
+
+func (s *Server) savedLogo(r *http.Request, userID int64) userLogo {
+	l := userLogo{Mode: "mono"}
+	if ub, err := s.Store.GetUserBrand(r.Context(), userID); err == nil && len(ub.Logo) > 0 {
+		l.Custom, l.Has, l.Mode = true, true, ub.LogoMode
+		l.URL = s.brandOfUser(r.Context(), userID).LogoURL()
+	}
+	return l
+}
+
+// readUserLogo membaca pilihan logo dari form; galat dicatat di errs["logo"].
+func readUserLogo(r *http.Request, saved userLogo, errs map[string]string) userLogo {
+	l := saved
+	l.Custom = r.PostFormValue("logo_choice") == "custom"
+	l.Mode = "mono"
+	if r.PostFormValue("brand_logo_mode") == "color" {
+		l.Mode = "color"
+	}
+	if !l.Custom {
+		return l
+	}
+	data, ct, msg := readLogo(r, "brand_logo")
+	switch {
+	case msg != "":
+		errs["logo"] = msg
+	case data == nil && !l.Has:
+		errs["logo"] = "Pilih file logo, atau pakai logo bawaan."
+	}
+	l.data, l.ct = data, ct
+	return l
+}
+
+// applyUserLogo menyimpan pilihan logo operator. Nama instansi miliknya tidak diubah.
+func (s *Server) applyUserLogo(r *http.Request, u *store.User, l userLogo) error {
+	if u.Role != store.RoleOperator || (!l.Custom && !l.Has) {
+		return nil
+	}
+	org := ""
+	if ub, err := s.Store.GetUserBrand(r.Context(), u.ID); err == nil {
+		org = ub.OrgName
+	}
+	defer s.forgetUserBrand(u.ID)
+	return s.Store.SetUserBrand(r.Context(), u.ID, org, l.Mode, l.data, l.ct, !l.Custom)
 }
 
 // formStations membaca centang stasiun dari form pengguna.
@@ -80,7 +135,7 @@ func (s *Server) renderUserForm(w http.ResponseWriter, r *http.Request, status i
 }
 
 func (s *Server) userNew(w http.ResponseWriter, r *http.Request) {
-	s.renderUserForm(w, r, http.StatusOK, userForm{U: &store.User{Role: store.RoleOperator, IsActive: true, Timezone: "WIB"}, IsNew: true})
+	s.renderUserForm(w, r, http.StatusOK, userForm{U: &store.User{Role: store.RoleOperator, IsActive: true, Timezone: "WIB"}, IsNew: true, Logo: userLogo{Mode: "mono"}})
 }
 
 func (s *Server) userEdit(w http.ResponseWriter, r *http.Request) {
@@ -89,7 +144,7 @@ func (s *Server) userEdit(w http.ResponseWriter, r *http.Request) {
 	if s.notFound(w, r, err) {
 		return
 	}
-	s.renderUserForm(w, r, http.StatusOK, userForm{U: u, IsSelf: u.ID == currentUser(r).ID})
+	s.renderUserForm(w, r, http.StatusOK, userForm{U: u, IsSelf: u.ID == currentUser(r).ID, Logo: s.savedLogo(r, u.ID)})
 }
 
 var usernameRe = regexp.MustCompile(`^[a-zA-Z0-9._-]{3,32}$`)
@@ -126,8 +181,9 @@ func (s *Server) userCreate(w http.ResponseWriter, r *http.Request) {
 		errs["password"] = err.Error()
 	}
 	u.Timezone = zoneOf(r.PostFormValue("timezone")).Code
+	logo := readUserLogo(r, userLogo{}, errs)
 	if len(errs) > 0 {
-		s.renderUserForm(w, r, http.StatusUnprocessableEntity, userForm{U: u, IsNew: true, Errors: errs, Selected: idSet(formStations(r))})
+		s.renderUserForm(w, r, http.StatusUnprocessableEntity, userForm{U: u, IsNew: true, Errors: errs, Selected: idSet(formStations(r)), Logo: logo})
 		return
 	}
 	hash, err := auth.HashPassword(pw)
@@ -148,7 +204,11 @@ func (s *Server) userCreate(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	s.audit(r, "tambah_pengguna", "user", u.Username, map[string]any{"peran": u.Role, "jumlah_stasiun": len(stations)})
+	if err := s.applyUserLogo(r, u, logo); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	s.audit(r, "tambah_pengguna", "user", u.Username, map[string]any{"peran": u.Role, "jumlah_stasiun": len(stations), "logo_sendiri": logo.Custom})
 	redirectFlash(w, r, "/pengguna", "Pengguna "+u.Name+" berhasil ditambahkan.")
 }
 
@@ -189,8 +249,9 @@ func (s *Server) userUpdate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	u.Timezone = zoneOf(r.PostFormValue("timezone")).Code
+	logo := readUserLogo(r, s.savedLogo(r, u.ID), errs)
 	if len(errs) > 0 {
-		s.renderUserForm(w, r, http.StatusUnprocessableEntity, userForm{U: u, IsSelf: self, Errors: errs, Selected: idSet(formStations(r)), SavedUsername: oldUsername})
+		s.renderUserForm(w, r, http.StatusUnprocessableEntity, userForm{U: u, IsSelf: self, Errors: errs, Selected: idSet(formStations(r)), SavedUsername: oldUsername, Logo: logo})
 		return
 	}
 	if err := s.Store.UpdateUser(r.Context(), u); err != nil {
@@ -205,7 +266,11 @@ func (s *Server) userUpdate(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	detail := map[string]any{"peran": u.Role, "aktif": u.IsActive, "reset_password": pw != "", "jumlah_stasiun": len(stations), "zona_waktu": u.Timezone}
+	if err := s.applyUserLogo(r, u, logo); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	detail := map[string]any{"peran": u.Role, "aktif": u.IsActive, "reset_password": pw != "", "jumlah_stasiun": len(stations), "zona_waktu": u.Timezone, "logo_sendiri": logo.Custom}
 	if u.Username != oldUsername {
 		detail["nama_pengguna_lama"] = oldUsername
 	}

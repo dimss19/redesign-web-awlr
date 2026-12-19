@@ -2,7 +2,7 @@
 {{$f := .Data}}{{$u := $f.U}}{{$e := $f.Errors}}
 <div class="page">
   <a class="back" href="/pengguna">{{icon "left"}} Kembali ke daftar pengguna</a>
-  <form method="post" class="form form-wide form-split" novalidate data-unsaved>
+  <form method="post" enctype="multipart/form-data" class="form form-wide form-split" novalidate data-unsaved>
     <input type="hidden" name="_csrf" value="{{.CSRF}}">
    <div class="split-col">
     <section class="card">
@@ -62,6 +62,37 @@
       {{else}}
       <span class="help">Belum ada stasiun. Tambahkan stasiun terlebih dahulu.</span>
       {{end}}
+    </div>
+    </section>
+    <section class="card">
+    <div class="card-head"><div><h3>Logo</h3><p class="help">Tampil di header, tab browser, dan laporan saat pengguna ini masuk.</p></div></div>
+    {{$l := $f.Logo}}
+    {{$cur := .Brand.LogoURL}}{{if $l.Has}}{{$cur = $l.URL}}{{end}}
+    <div class="brand-preview" id="brand-preview" data-mode="{{if $l.Custom}}{{$l.Mode}}{{else}}{{.Brand.LogoMode}}{{end}}" data-default="{{.Brand.LogoURL}}" data-default-mode="{{.Brand.LogoMode}}">
+      <div class="bp-light"><span class="bp-logo" style="--logo:url('{{if $l.Custom}}{{$cur}}{{else}}{{.Brand.LogoURL}}{{end}}')"></span><span class="bp-text"><strong>{{.Brand.Name}}</strong><small>Mode terang</small></span></div>
+      <div class="bp-dark"><span class="bp-logo" style="--logo:url('{{if $l.Custom}}{{$cur}}{{else}}{{.Brand.LogoURL}}{{end}}')"></span><span class="bp-text"><strong>{{.Brand.Name}}</strong><small>Mode gelap</small></span></div>
+    </div>
+    <div class="field {{if index $e "logo"}}has-error{{end}}">
+      <div class="radio-cards">
+        <label class="radio-card"><input type="radio" name="logo_choice" value="default" {{if not $l.Custom}}checked{{end}}>
+          <span><strong>Logo bawaan</strong><small>Sama dengan logo aplikasi.</small></span></label>
+        <label class="radio-card"><input type="radio" name="logo_choice" value="custom" {{if $l.Custom}}checked{{end}}>
+          <span><strong>Logo sendiri</strong><small>Unggah logo instansi pengguna ini.</small></span></label>
+      </div>
+    </div>
+    <label class="field {{if index $e "logo"}}has-error{{end}}">
+      <span class="label">File logo</span>
+      <input type="file" name="brand_logo" id="brand-logo" accept="image/png,image/jpeg" data-custom="{{if $l.Has}}{{$l.URL}}{{end}}">
+      {{with index $e "logo"}}<span class="help err">{{.}}</span>{{else}}<span class="help">PNG atau JPG, maksimal 1 MB. Dipakai bila memilih "Logo sendiri".{{if $l.Has}} Kosongkan bila logo tidak diganti.{{end}}</span>{{end}}
+    </label>
+    <div class="field">
+      <span class="label">Warna logo</span>
+      <div class="radio-cards">
+        <label class="radio-card"><input type="radio" name="brand_logo_mode" value="mono" {{if ne $l.Mode "color"}}checked{{end}}>
+          <span><strong>Satu warna, ikut tema</strong><small>Logo garis/siluet.</small></span></label>
+        <label class="radio-card"><input type="radio" name="brand_logo_mode" value="color" {{if eq $l.Mode "color"}}checked{{end}}>
+          <span><strong>Warna asli</strong><small>Ditampilkan apa adanya.</small></span></label>
+      </div>
     </div>
     </section>
    </div>

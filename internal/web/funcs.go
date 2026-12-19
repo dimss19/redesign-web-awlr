@@ -69,6 +69,7 @@ var funcMap = mergeFuncs(zoneFuncs(zones[0]), template.FuncMap{
 		return strings.TrimRight(strings.TrimRight(strconv.FormatFloat(m*100, 'f', 1, 64), "0"), ".")
 	},
 	"icon": icon,
+	"help": help,
 	"isoTime": func(t *time.Time) string {
 		if t == nil {
 			return ""
@@ -106,6 +107,7 @@ var funcMap = mergeFuncs(zoneFuncs(zones[0]), template.FuncMap{
 		b, _ := json.Marshal(v)
 		return template.JS(b)
 	},
+	"mb":            func(n int64) string { return strconv.FormatFloat(float64(n)/(1<<20), 'f', 2, 64) + " MB" },
 	"add":           func(a, b int) int { return a + b },
 	"sub":           func(a, b int) int { return a - b },
 	"severityLabel": severityLabel,
@@ -170,6 +172,7 @@ func severityLabel(s string) string {
 
 // Ikon garis (gaya Lucide, lisensi ISC) — sengaja tanpa emoji.
 var icons = map[string]string{
+	"terra":     `<rect x="4" y="8" width="16" height="12" rx="4"/><path d="M12 8V6"/><path d="M12 1.6s-1.7 1.9-1.7 3a1.7 1.7 0 0 0 3.4 0c0-1.1-1.7-3-1.7-3z"/><circle cx="9" cy="12.6" r="1"/><circle cx="15" cy="12.6" r="1"/><path d="M8.3 16.4q1.2 1 2.4 0t2.6 0t2.4 0"/><path d="M2 12.5v3M22 12.5v3"/>`, // kepala bot, antena tetes air, mulut gelombang
 	"map":       `<polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/>`,
 	"activity":  `<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>`,
 	"bell":      `<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>`,
