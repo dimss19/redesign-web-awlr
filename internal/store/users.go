@@ -52,6 +52,9 @@ func (st *Store) CountActiveAdmins(ctx context.Context) (int, error) {
 }
 
 func (st *Store) CreateUser(ctx context.Context, u *User) error {
+	if u.Timezone == "" {
+		u.Timezone = "WIB" // samakan dengan DEFAULT kolom; admin awal & demo tidak mengisinya
+	}
 	return st.DB.QueryRow(ctx, `INSERT INTO users (username, name, password_hash, role, is_active, timezone)
 	  VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, created_at`, u.Username, u.Name, u.PasswordHash, u.Role, u.IsActive, u.Timezone).
 		Scan(&u.ID, &u.CreatedAt)
