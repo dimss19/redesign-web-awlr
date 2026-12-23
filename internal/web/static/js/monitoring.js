@@ -65,6 +65,8 @@
     document.getElementById("gauge-card").dataset.state = !st.online ? "offline" : (st.alert || "normal");
     document.getElementById("age-dot").className = "dot dot-" + (st.online ? "online" : "offline");
     document.getElementById("gauge-max").textContent = A.fmt(max, 2) + " m";
+    const scene = A.awlrScene(v, max), sceneEl = document.getElementById("gauge-scene");
+    if (sceneEl.dataset.html !== scene) { sceneEl.innerHTML = scene; sceneEl.dataset.html = scene; }
     const pill = document.getElementById("gauge-pill");
     if (st.thresholds && st.thresholds.length) {
       pill.textContent = st.alertLabel || "Normal";

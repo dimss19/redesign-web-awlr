@@ -39,6 +39,7 @@
               <span class="pill">Tinggi sensor ke dasar {{numP $s.SensorHeight 2}} m</span>
             </div>
           </div>
+          <span class="swipe swipe-gauge" data-swipe="gauge"><span class="swipe-track"><span class="swipe-slide">
           <div class="gauge">
             <svg viewBox="0 0 240 196" aria-hidden="true">
               <path class="gauge-track" d="M37.7 167.5 A95 95 0 1 1 202.3 167.5" pathLength="100"/>
@@ -50,6 +51,8 @@
             </div>
             <div class="gauge-scale"><span>0 m</span><span id="gauge-max">{{numP $s.SensorHeight 2}} m</span></div>
           </div>
+          </span><span class="swipe-slide" id="gauge-scene"></span></span>
+          <span class="swipe-dots"><span class="swipe-dot on" data-go="0" title="Gauge elevasi" aria-label="Gauge elevasi" role="button" tabindex="0"></span><span class="swipe-dot" data-go="1" title="Animasi AWLR" aria-label="Animasi AWLR" role="button" tabindex="0"></span></span></span>
           <dl class="mini-stats">
             <div><dt>{{icon "ruler"}} Jarak sensor</dt><dd><span data-live="distance">{{numP $v.Distance 2}}</span> m</dd></div>
             <div><dt>{{icon "battery"}} Baterai</dt><dd><span data-live="battery">{{numP $v.Battery 2}}</span> V</dd></div>

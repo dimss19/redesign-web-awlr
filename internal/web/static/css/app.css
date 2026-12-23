@@ -1013,3 +1013,43 @@ body, .topbar, .card, input, select, textarea, .table th, .table td { transition
 .code-row input[name="lokasi"] { flex: 1; min-width: 0; }
 .code-row input[name="nomor"] { width: 4.5em; }
 .pw-row input { flex: 1; min-width: 0; }
+
+/* ---- Panel geser grafik / animasi AWLR ---- */
+.swipe { display: block; position: relative; }
+.swipe-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.swipe-track::-webkit-scrollbar { display: none; }
+.swipe-slide { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; display: flex; align-items: center; justify-content: center; }
+.swipe-dots { display: flex; justify-content: center; gap: 6px; padding-top: 6px; }
+.swipe-dot { width: 7px; height: 7px; border-radius: 99px; background: var(--track); cursor: pointer; transition: width .2s, background .2s; }
+.swipe-dot.on { width: 18px; background: var(--blue-600); }
+.swipe-dot:focus-visible { outline: 2px solid var(--blue-600); outline-offset: 2px; }
+.sl-card .swipe-slide { height: 96px; }
+.sl-card .swipe-slide .sl-spark { height: 100%; }
+.sl-card .awlr-scene { height: 100%; }
+.swipe-gauge .swipe-slide { align-items: flex-end; }
+.swipe-gauge .awlr-scene { width: 100%; max-width: 320px; }
+
+.awlr-scene { display: block; width: 100%; }
+.as-wall { fill: var(--track); }
+.as-ground { stroke: var(--muted); stroke-width: 1; opacity: .5; }
+.as-water { fill: #3b82f6; opacity: .3; }
+.as-surface { fill: none; stroke: #2f73e0; stroke-width: 1.6; }
+.as-wave { animation: as-wave 2.6s linear infinite; }
+.as-beam { stroke: #5aa2ff; stroke-width: 1.4; stroke-dasharray: 3 3; animation: as-beam .8s linear infinite; }
+.as-ripple { fill: none; stroke: #2f73e0; stroke-width: 1; transform-box: fill-box; transform-origin: center; animation: as-ripple 1.6s ease-out infinite; }
+.as-pole { fill: none; stroke: #9aa6b6; stroke-width: 3; stroke-linecap: round; }
+.as-box { fill: var(--navy-700); }
+.as-sensor { fill: var(--navy-700); }
+.as-led { fill: #22c55e; animation: as-led 1.4s ease-in-out infinite; }
+.as-txt { font: 700 10px var(--font); fill: var(--ink); }
+.as-sub { font: 600 8.5px var(--font); fill: var(--muted); }
+@keyframes as-wave { to { transform: translateX(-40px); } }
+@keyframes as-beam { to { stroke-dashoffset: -6; } }
+@keyframes as-ripple { from { transform: scale(.3); opacity: .9; } to { transform: scale(1.4); opacity: 0; } }
+@keyframes as-led { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .as-wave, .as-beam, .as-ripple, .as-led { animation: none; } }
+
+/* Nama stasiun pada penanda peta */
+.mk-name { font-family: var(--font); font-weight: 700; font-size: 11px; color: var(--ink); background: var(--surface); padding: 0 6px; border-radius: 4px; line-height: 17px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+.mk-label:has(.mk-val) .mk-name { padding-right: 0; }
+.map-marker.map-dot .mk-label { top: 17px; border-width: 1px; }

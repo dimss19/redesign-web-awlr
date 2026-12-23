@@ -26,6 +26,7 @@ type StationView struct {
 	Alert      string                 `json:"alert"`
 	AlertLabel string                 `json:"alertLabel"`
 	Thresholds []store.AlertThreshold `json:"thresholds"`
+	ScaleMax   float64                `json:"scaleMax"` // tinggi sensor ke dasar + koreksi: batas atas skala animasi
 	Gate       *GateView              `json:"gate,omitempty"`
 }
 
@@ -76,6 +77,7 @@ func (s *Service) View(st *store.Station) StationView {
 		Lat: st.Latitude, Lng: st.Longitude, Online: l.IsOnline(time.Now(), s.StaleSeconds()),
 		LastSeen: l.LastSeen, Elevation: round3(l.Elevation), Distance: round3(l.Distance),
 		Battery: round2(l.Battery), Signal: round0(l.Signal), Thresholds: st.Thresholds(),
+		ScaleMax: st.SensorHeight + st.LevelOffset,
 	}
 	if v.Thresholds == nil {
 		v.Thresholds = []store.AlertThreshold{}

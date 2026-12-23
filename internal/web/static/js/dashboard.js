@@ -76,12 +76,12 @@
     const cls = A.statusClass(s);
     if (dotMode()) return L.divIcon({
       className: "map-marker map-dot" + (selected === s.code ? " selected" : ""),
-      html: `<span class="mdot pin-${cls}" title="${A.esc(s.name)}"></span>`,
+      html: `<span class="mdot pin-${cls}" title="${A.esc(s.name)}"></span><span class="mk-label mk-dotlabel"><span class="mk-name">${A.esc(s.name)}</span></span>`,
       iconSize: [16, 16], iconAnchor: [8, 8], popupAnchor: [0, -8],
     });
     return L.divIcon({
       className: "map-marker" + (selected === s.code ? " selected" : ""),
-      html: `<span class="pin pin-${cls}" title="${A.esc(s.name)}">${kindIcon(s)}</span><span class="mk-label mk-${cls}"><span class="mk-val">${s.elevation == null ? "-" : A.fmt(s.elevation, 2) + " m"}</span></span>`,
+      html: `<span class="pin pin-${cls}" title="${A.esc(s.name)}">${kindIcon(s)}</span><span class="mk-label mk-${cls}"><span class="mk-name">${A.esc(s.name)}</span><span class="mk-val">${s.elevation == null ? "-" : A.fmt(s.elevation, 2) + " m"}</span></span>`,
       iconSize: [34, 42], iconAnchor: [17, 42], popupAnchor: [0, -40],
     });
   }
@@ -303,13 +303,15 @@
           <span class="sl-big"><span class="sl-val">${s.elevation == null ? "-" : A.fmt(s.elevation, 2)}</span><small>m</small></span>
           ${tr ? `<span class="sl-trend tr-${tr.dir}">${ARROW[tr.dir]}${tr.text}</span>` : ""}
         </span>
-        ${listSpark(s)}
+        ${A.swipe("sl-" + s.code, [listSpark(s), A.awlrScene(s.elevation, s.scaleMax)], ["Grafik 24 jam", "Animasi AWLR"])}
         <span class="sl-foot"><span>${A.esc(A.timeAgo(s.lastSeen))}</span>${toNext ? `<span>${A.esc(toNext)}</span>` : ""}${gate}</span>
       </button>`;
       let li = listNodes.get(s.code);
       if (!li) { li = document.createElement("li"); listNodes.set(s.code, li); }
-      if (li.dataset.rendered !== html) { li.innerHTML = html; li.dataset.rendered = html; }
+      const fresh = li.dataset.rendered !== html;
+      if (fresh) { li.innerHTML = html; li.dataset.rendered = html; }
       if (listEl.children[index] !== li) listEl.insertBefore(li, listEl.children[index] || null);
+      if (fresh) A.swipeRestore(li);
     });
     listNodes.forEach((li, code) => {
       if (!visible.has(code)) { li.remove(); listNodes.delete(code); }

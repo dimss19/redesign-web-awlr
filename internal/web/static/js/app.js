@@ -313,5 +313,66 @@
     if (el && navigator.clipboard) navigator.clipboard.writeText((el.value ?? el.textContent).trim()).then(() => toast("Tersalin", "ok"), () => toast("Gagal menyalin, pilih teks lalu salin manual", "err"));
   });
 
-  window.App = { tz, csrf, fmt, fmtTime, fmtShort, timeAgo, esc, api, toast, confirm: confirmDialog, on, pageData, statusClass, isAdmin: body.dataset.role === "admin" };
+  // Animasi AWLR mini: saluran, sensor di lengan tiang, muka air bergelombang setinggi elevasi.
+  // max = tinggi sensor ke dasar (+ koreksi), jadi skala gambar sebanding dengan meter sebenarnya.
+  let sceneId = 0;
+  function awlrScene(elev, max) {
+    const top = 48, base = 100, face = 26, clip = "as-clip-" + (++sceneId);
+    const scale = (base - face) / (max > 0 ? max : 5);
+    const y = elev == null ? null : Math.max(top, Math.min(base - 4, base - elev * scale)); // min 4 px agar air tipis tetap terlihat // berhenti di bibir saluran
+    let wave = "M20 0";
+    for (let x = 20; x < 300; x += 40) wave += " q10 -4 20 0 t20 0";
+    const water = y == null ? "" : `<clipPath id="${clip}"><path d="M24 0 H246 L210 100 H60 Z"/></clipPath><g clip-path="url(#${clip})"><g transform="translate(0 ${y.toFixed(1)})"><g class="as-wave"><path class="as-water" d="${wave} V70 H20 Z"/><path class="as-surface" d="${wave}"/></g></g></g>`;
+    const beam = y == null ? "" : `<path class="as-beam" d="M150 ${face} V${y.toFixed(1)}"/><ellipse class="as-ripple" cx="150" cy="${y.toFixed(1)}" rx="14" ry="2.5"/>`;
+    const label = elev == null ? "Menunggu data" : `Elevasi ${fmt(elev, 2)} m`;
+    return `<svg class="awlr-scene" viewBox="0 0 300 110" role="img" aria-label="Animasi AWLR: ${label}">
+      ${water}
+      <path class="as-wall" d="M0 44 H40 L60 100 H210 L230 44 H300 V110 H0 Z"/>
+      <path class="as-ground" d="M0 100.5 H300"/>
+      ${beam}
+      <path class="as-pole" d="M262 44 V8 M262 14 H150 M262 30 L238 14"/>
+      <rect class="as-box" x="254" y="20" width="16" height="16" rx="2"/>
+      <rect class="as-sensor" x="141" y="12" width="18" height="14" rx="3"/>
+      <circle class="as-led" cx="154" cy="17" r="1.6"/>
+      <text class="as-txt" x="6" y="16">${esc(label)}</text>
+      <text class="as-sub" x="6" y="28">0 sampai ${fmt(max > 0 ? max : 0, 2)} m</text>
+    </svg>`;
+  }
+
+  // Panel geser (grafik / animasi). Posisi slide diingat per kunci agar tidak kembali ke awal saat dirender ulang.
+  const swipePos = new Map();
+  function swipe(key, slides, labels) {
+    const at = Math.min(swipePos.get(key) || 0, slides.length - 1);
+    return `<span class="swipe" data-swipe="${esc(key)}"><span class="swipe-track">${slides.map((h) => `<span class="swipe-slide">${h}</span>`).join("")}</span>
+      <span class="swipe-dots">${labels.map((l, i) => `<span class="swipe-dot${i === at ? " on" : ""}" data-go="${i}" title="${esc(l)}" aria-label="${esc(l)}" role="button" tabindex="0"></span>`).join("")}</span></span>`;
+  }
+  function swipeRestore(root) {
+    root.querySelectorAll(".swipe").forEach((sw) => {
+      const t = sw.querySelector(".swipe-track"), i = swipePos.get(sw.dataset.swipe) || 0;
+      if (i) t.scrollLeft = i * t.clientWidth;
+    });
+  }
+  function swipeGo(dot) {
+    const sw = dot.closest(".swipe"), t = sw.querySelector(".swipe-track");
+    t.scrollTo({ left: Number(dot.dataset.go) * t.clientWidth, behavior: "smooth" });
+  }
+  document.addEventListener("scroll", (e) => {
+    const t = e.target;
+    if (!t.classList || !t.classList.contains("swipe-track")) return;
+    const sw = t.parentElement, i = Math.round(t.scrollLeft / (t.clientWidth || 1));
+    swipePos.set(sw.dataset.swipe, i);
+    sw.querySelectorAll(".swipe-dot").forEach((d) => d.classList.toggle("on", Number(d.dataset.go) === i));
+  }, true);
+  // capture: titik geser di dalam kartu tombol tidak ikut memilih kartunya
+  document.addEventListener("click", (e) => {
+    const d = e.target.closest && e.target.closest(".swipe-dot");
+    if (!d) return;
+    e.preventDefault(); e.stopPropagation();
+    swipeGo(d);
+  }, true);
+  document.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && e.target.classList && e.target.classList.contains("swipe-dot")) { e.preventDefault(); e.stopPropagation(); swipeGo(e.target); }
+  }, true);
+
+  window.App = { tz, csrf, fmt, fmtTime, fmtShort, timeAgo, esc, api, toast, confirm: confirmDialog, on, pageData, statusClass, awlrScene, swipe, swipeRestore, isAdmin: body.dataset.role === "admin" };
 })();
