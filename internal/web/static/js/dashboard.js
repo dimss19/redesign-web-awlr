@@ -135,7 +135,7 @@
     const c = charts.get(s.code);
     return `<div class="pop">
       <div class="pop-head"><span class="pop-kind pin-${A.statusClass(s)}">${kindIcon(s)}</span>
-        <div><h4>${A.esc(s.name)}</h4><div class="pop-meta">${A.esc(s.code)}${s.location ? " &middot; " + A.esc(s.location) : ""}</div></div></div>
+        <div><h4>${A.esc(s.name)}</h4>${s.location ? `<div class="pop-meta">${A.esc(s.location)}</div>` : ""}</div></div>
       <div class="pop-badges">${badges(s)}</div>
       <div class="pop-elev"><div><div class="muted" style="font-size:12px">Elevasi muka air</div>
         <div class="pop-val">${elev}<small>m</small></div></div>
@@ -297,7 +297,7 @@
       const gate = s.gate && s.gate.position != null ? `<span>Pintu ${A.fmt(s.gate.position, 0)}%</span>` : "";
       const html = `<button type="button" data-code="${A.esc(s.code)}" class="sl-card ${selected === s.code ? "focus" : ""}">
         <span class="sl-top"><span class="sl-kind pin-${cls}">${kindIcon(s)}</span>
-          <span class="sl-title"><strong>${A.esc(s.name)}</strong><small>${A.esc(s.location || s.code)}</small></span>
+          <span class="sl-title"><strong>${A.esc(s.name)}</strong><small>${A.esc(s.location || "")}</small></span>
           <span class="sl-status st-${cls}">${A.esc(status)}</span></span>
         <span class="sl-mid">
           <span class="sl-big"><span class="sl-val">${s.elevation == null ? "-" : A.fmt(s.elevation, 2)}</span><small>m</small></span>
@@ -411,14 +411,14 @@
     if (!rows.length) {
       allBody.innerHTML = '<p class="empty-inline">Tidak ada stasiun yang cocok.</p>';
     } else if (allView === "table") {
-      allBody.innerHTML = `<div class="table-wrap"><table class="table table-stack"><thead><tr><th>Stasiun</th><th>Kode</th><th>Lokasi</th><th>Jenis</th><th class="num">Elevasi</th><th>Status</th><th>Data terakhir</th></tr></thead><tbody>${rows.map((s) => {
+      allBody.innerHTML = `<div class="table-wrap"><table class="table table-stack"><thead><tr><th>Stasiun</th><th>Lokasi</th><th>Jenis</th><th class="num">Elevasi</th><th>Status</th><th>Data terakhir</th></tr></thead><tbody>${rows.map((s) => {
         const i = info(s);
-        return `<tr><td data-label="Stasiun"><a href="${i.url}"><strong>${A.esc(s.name)}</strong></a></td><td data-label="Kode" class="mono">${A.esc(s.code)}</td><td data-label="Lokasi">${A.esc(s.location || "-")}</td><td data-label="Jenis">${s.kind === "gate" ? "Pintu" : "Monitoring"}</td><td data-label="Elevasi" class="num">${i.elev} m</td><td data-label="Status"><span class="sl-status st-${i.cls}">${A.esc(i.status)}</span></td><td data-label="Data terakhir">${A.esc(A.timeAgo(s.lastSeen))}</td></tr>`;
+        return `<tr><td data-label="Stasiun"><a href="${i.url}"><strong>${A.esc(s.name)}</strong></a></td><td data-label="Lokasi">${A.esc(s.location || "-")}</td><td data-label="Jenis">${s.kind === "gate" ? "Pintu" : "Monitoring"}</td><td data-label="Elevasi" class="num">${i.elev} m</td><td data-label="Status"><span class="sl-status st-${i.cls}">${A.esc(i.status)}</span></td><td data-label="Data terakhir">${A.esc(A.timeAgo(s.lastSeen))}</td></tr>`;
       }).join("")}</tbody></table></div>`;
     } else {
       allBody.innerHTML = `<div class="all-grid">${rows.map((s) => {
         const i = info(s);
-        return `<a class="sl-card all-card" href="${i.url}"><span class="sl-top"><span class="sl-kind pin-${i.cls}">${kindIcon(s)}</span><span class="sl-title"><strong>${A.esc(s.name)}</strong><small>${A.esc(s.location || s.code)}</small></span><span class="sl-status st-${i.cls}">${A.esc(i.status)}</span></span><span class="sl-big"><span class="sl-val">${i.elev}</span><small>m</small></span><span class="sl-foot"><span>${A.esc(s.code)}</span><span>${A.esc(A.timeAgo(s.lastSeen))}</span></span></a>`;
+        return `<a class="sl-card all-card" href="${i.url}"><span class="sl-top"><span class="sl-kind pin-${i.cls}">${kindIcon(s)}</span><span class="sl-title"><strong>${A.esc(s.name)}</strong><small>${A.esc(s.location || "")}</small></span><span class="sl-status st-${i.cls}">${A.esc(i.status)}</span></span><span class="sl-big"><span class="sl-val">${i.elev}</span><small>m</small></span><span class="sl-foot"><span>${A.esc(s.code)}</span><span>${A.esc(A.timeAgo(s.lastSeen))}</span></span></a>`;
       }).join("")}</div>`;
     }
     allPager.hidden = pages < 2;
@@ -448,7 +448,7 @@
       markers.forEach((m, code) => { const s = stations.get(code); if (s && !m.getLatLng().equals([s.lat, s.lng])) m.setLatLng([s.lat, s.lng]); });
       return;
     }
-    const items = [...stations.values()].sort((a, b) => a.code.localeCompare(b.code));
+    const items = [...stations.values()].sort((a, b) => a.name.localeCompare(b.name));
     for (const s of items) {
       const marker = markers.get(s.code);
       if (!marker) continue;

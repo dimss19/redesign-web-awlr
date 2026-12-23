@@ -58,7 +58,7 @@
   let gaugeShown = null;
   function renderGauge() {
     const max = Math.max(0.1, (pd.sensorHeight || 0) + (pd.offset || 0));
-    const v = st.elevation == null ? null : Math.max(0, st.elevation);
+    const v = st.elevation; // busur tetap 0-100%, angka boleh minus
     const pct = v == null ? 0 : Math.max(0, Math.min(100, (v / max) * 100));
     // rAF agar busur beranimasi dari posisi sebelumnya (juga saat halaman baru dibuka)
     requestAnimationFrame(() => document.getElementById("gauge-fill").setAttribute("stroke-dasharray", `${pct} 100`));
@@ -267,7 +267,7 @@
         histBody.innerHTML = `<tr><td colspan="${cols}" class="muted center">Belum ada data pada rentang ini.</td></tr>`;
       } else {
         const n = (v, dec) => (v == null ? '<span class="muted">-</span>' : A.fmt(v, dec));
-        histBody.innerHTML = d.rows.map((r) => `<tr><td>${A.fmtTime(new Date(r.ts * 1000))}</td><td class="num"><strong>${n(r.elevation == null ? null : Math.max(0, r.elevation), 3)}</strong></td><td class="num">${n(r.distance == null ? null : Math.max(0, r.distance), 3)}</td><td class="num">${n(r.battery, 2)}</td><td class="num">${n(r.signal, 0)}</td>${isGate ? `<td class="num">${n(r.gatePosition, 1)}</td>` : ""}</tr>`).join("");
+        histBody.innerHTML = d.rows.map((r) => `<tr><td>${A.fmtTime(new Date(r.ts * 1000))}</td><td class="num"><strong>${n(r.elevation == null ? null : r.elevation, 3)}</strong></td><td class="num">${n(r.distance == null ? null : Math.max(0, r.distance), 3)}</td><td class="num">${n(r.battery, 2)}</td><td class="num">${n(r.signal, 0)}</td>${isGate ? `<td class="num">${n(r.gatePosition, 1)}</td>` : ""}</tr>`).join("");
       }
       document.getElementById("hist-pager").hidden = d.pages <= 1;
       document.getElementById("hist-info").textContent = `Halaman ${d.page} dari ${histPages}`;
@@ -380,7 +380,7 @@
     const t = Math.floor(new Date(r.ts).getTime() / 1000);
     if (series.ts.length && t <= series.ts[series.ts.length - 1]) return;
     series.ts.push(t);
-    series.elevation.push(r.elevation == null ? null : Math.max(0, r.elevation));
+    series.elevation.push(r.elevation == null ? null : r.elevation);
     const cut = t - range.preset * 3600;
     while (series.ts.length && series.ts[0] < cut) { series.ts.shift(); series.elevation.shift(); }
     if (plot) {
@@ -627,7 +627,7 @@
   let manualDraft = null;
   function calibPreview() {
     const after = document.getElementById("c-after");
-    document.getElementById("c-now").textContent = st.elevation == null ? "-" : A.fmt(Math.max(0, st.elevation), 3) + " m";
+    document.getElementById("c-now").textContent = st.elevation == null ? "-" : A.fmt(st.elevation, 3) + " m";
     const height = useReference.checked ? pd.sensorHeight : num(heightInput.value);
     const distance = st.distance;
     let correction = num(cmInput.value);
@@ -639,7 +639,7 @@
     const validHeight = height !== null && height > 0 && height <= 1000;
     const validCorrection = correction !== null && (useReference.checked || Math.abs(correction) <= 10000);
     const roundedOffset = correction === null ? 0 : Math.sign(correction) * Math.round(Math.abs(correction) * 10) / 1000;
-    const elevation = validHeight && validCorrection && distance != null ? Math.max(0, height - distance + roundedOffset) : null;
+    const elevation = validHeight && validCorrection && distance != null ? height - distance + roundedOffset : null;
     methodInput.value = useReference.checked ? "papan" : height === pd.sensorHeight ? "koreksi" : "manual";
     after.textContent = elevation === null ? "—" : A.fmt(elevation, 3) + " m";
     renderCalibVis(validHeight ? height : pd.sensorHeight, elevation);
@@ -758,7 +758,7 @@
     vis.classList.toggle("is-no-data", st.distance == null);
     document.getElementById("cv-t-dist").textContent = st.distance == null ? "- m" : A.fmt(st.distance, 2) + " m";
     document.getElementById("cv-t-height").textContent = A.fmt(height, 2) + " m";
-    document.getElementById("cv-t-elev").textContent = elevation === null ? "- m" : A.fmt(Math.max(0, elevation), 2) + " m";
+    document.getElementById("cv-t-elev").textContent = elevation === null ? "- m" : A.fmt(elevation, 2) + " m";
     if (st.distance != null) cvDraw(height, elevation ?? (height - st.distance));
   }
 

@@ -1,0 +1,6 @@
+[Unit]
+Description=Muat ulang mosquitto (akun MQTT AWLR berubah)
+
+[Service]
+Type=oneshot
+ExecStart=/bin/systemctl reload mosquitto

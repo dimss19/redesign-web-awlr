@@ -949,7 +949,7 @@ body, .topbar, .card, input, select, textarea, .table th, .table td { transition
 .pw-hint:empty { display: none; }
 
 /* ---- Asisten data (bot kata kunci) ---- */
-#bot-fab[aria-expanded="true"] { background: var(--navy-700); color: #fff; border-color: var(--navy-700); }
+#bot-fab[aria-expanded="true"] { box-shadow: 0 0 0 3px var(--blue-100); }
 .bot-panel { position: fixed; right: 16px; top: 76px; z-index: 2900; width: min(380px, calc(100vw - 32px)); height: min(520px, calc(100vh - 92px)); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow), 0 12px 32px rgba(10,35,83,.18); overflow: hidden; }
 .bot-panel[hidden] { display: none; }
 .bot-head { display: flex; align-items: baseline; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--border); }
@@ -984,10 +984,10 @@ body, .topbar, .card, input, select, textarea, .table th, .table td { transition
 .bot-head .bot-close { color: rgba(255,255,255,.85); }
 .bot-id { display: flex; flex-direction: column; line-height: 1.25; }
 .bot-id small { color: rgba(255,255,255,.8); font-size: .78rem; }
-.bot-avatar { position: relative; flex: none; width: 38px; height: 38px; border-radius: 50%; background: #fff; color: var(--blue-600); display: grid; place-items: center; }
-.bot-avatar svg { width: 22px; height: 22px; }
-.bot-avatar.sm { width: 26px; height: 26px; background: var(--blue-50); border: 1px solid var(--blue-100); }
-.bot-avatar.sm svg { width: 15px; height: 15px; }
+.bot-avatar { position: relative; flex: none; width: 42px; height: 42px; display: grid; place-items: center; }
+.bot-head .bot-avatar img { filter: drop-shadow(0 0 1.5px rgba(255,255,255,.9)); } /* garis navy tetap terlihat di latar biru */
+.bot-avatar img { width: 100%; height: 100%; object-fit: contain; }
+.bot-avatar.sm { width: 30px; height: 30px; background: none; }
 .bot-dot { position: absolute; right: 0; bottom: 0; width: 10px; height: 10px; border-radius: 50%; background: #22c55e; border: 2px solid #fff; }
 .bot-row { display: flex; align-items: flex-end; gap: 6px; align-self: flex-start; max-width: 92%; }
 .bot-row .bot-msg { max-width: none; }
@@ -997,3 +997,19 @@ body, .topbar, .card, input, select, textarea, .table th, .table td { transition
 .bot-msg.typing i:nth-child(3) { animation-delay: .4s; }
 @keyframes bot-blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .bot-msg.typing i { animation: none; opacity: .6; } }
+#bot-fab:hover .ic { transform: none; } /* ikon bot tidak ikut miring seperti tombol tema */
+
+/* Akun & Topik MQTT */
+.mqtt-acc { display: grid; grid-template-columns: minmax(160px, 1fr) 1fr 1.4fr auto; gap: 12px; align-items: end; padding: 12px 0; border-top: 1px solid var(--border); }
+.mqtt-acc-head { display: flex; flex-direction: column; gap: 2px; align-self: center; }
+@media (max-width: 900px) { .mqtt-acc { grid-template-columns: 1fr; } }
+.pw-row { display: flex; gap: 6px; }
+.mqtt-topics { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 12px 32px; padding: 10px 12px; background: var(--surface-2, rgba(0,0,0,.03)); border-radius: var(--radius-sm); }
+.mqtt-topics > div { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: baseline; }
+.mqtt-topics strong { grid-column: 1 / -1; }
+.mqtt-topics small { color: var(--muted, #64748b); }
+[data-reveal][aria-pressed="true"] { color: var(--blue-600); border-color: var(--blue-500); }
+.code-row { display: flex; gap: 6px; align-items: center; }
+.code-row input[name="lokasi"] { flex: 1; min-width: 0; }
+.code-row input[name="nomor"] { width: 4.5em; }
+.pw-row input { flex: 1; min-width: 0; }

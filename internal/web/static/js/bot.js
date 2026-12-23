@@ -7,7 +7,7 @@
   const form = document.getElementById("bot-form");
   const input = document.getElementById("bot-q");
 
-  const avatar = document.getElementById("bot-avatar").querySelector("svg").outerHTML;
+  const avatar = document.getElementById("bot-avatar").querySelector("img").outerHTML;
   const firstName = (panel.dataset.user || "").trim().split(/\s+/)[0];
 
   function add(text, who) {

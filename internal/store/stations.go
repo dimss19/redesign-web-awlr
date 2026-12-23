@@ -11,7 +11,7 @@ import (
 const stationCols = `s.id, s.code, s.name, s.kind, s.location, s.latitude, s.longitude,
  s.sensor_height, s.level_offset, s.alert_enabled, s.waspada_level, s.waspada_on,
  s.siaga_level, s.siaga_on, s.awas_level, s.awas_on, s.auto_sp_high, s.auto_sp_low,
- s.gate_min, s.gate_max, s.is_active, s.created_at, s.updated_at,
+ s.gate_min, s.gate_max, s.is_active, s.created_at, s.updated_at, s.dry_calib,
  l.last_seen, COALESCE(l.device_online, false), l.distance, l.elevation, l.battery, l.signal,
  l.gate_position, l.gate_mode, l.gate_status, l.motor, l.limit_open, l.limit_close,
  l.interlock_ok, l.interlock_code, l.state_at, l.applied_settings, l.applied_at`
@@ -24,7 +24,7 @@ func scanStation(row pgx.Row) (*Station, error) {
 	err := row.Scan(&s.ID, &s.Code, &s.Name, &s.Kind, &s.Location, &s.Latitude, &s.Longitude,
 		&s.SensorHeight, &s.LevelOffset, &s.AlertEnabled, &s.WaspadaLevel, &s.WaspadaOn,
 		&s.SiagaLevel, &s.SiagaOn, &s.AwasLevel, &s.AwasOn, &s.AutoSPHigh, &s.AutoSPLow,
-		&s.GateMin, &s.GateMax, &s.IsActive, &s.CreatedAt, &s.UpdatedAt,
+		&s.GateMin, &s.GateMax, &s.IsActive, &s.CreatedAt, &s.UpdatedAt, &s.DryCalib,
 		&l.LastSeen, &l.DeviceOnline, &l.Distance, &l.Elevation, &l.Battery, &l.Signal,
 		&l.GatePosition, &l.GateMode, &l.GateStatus, &l.Motor, &l.LimitOpen, &l.LimitClose,
 		&l.InterlockOK, &l.InterlockCode, &l.StateAt, &l.AppliedSettings, &l.AppliedAt)
@@ -32,8 +32,7 @@ func scanStation(row pgx.Row) (*Station, error) {
 		return nil, ErrNotFound
 	}
 	if err == nil {
-		clampPtr0(l.Distance)
-		clampPtr0(l.Elevation)
+		clampPtr0(l.Distance) // elevasi boleh minus
 	}
 	return &s, err
 }
@@ -132,12 +131,12 @@ func (st *Store) UpdateCalibration(ctx context.Context, s *Station, userID int64
 		return err
 	}
 	// Elevasi snapshot selalu diperbarui agar tampilan langsung konsisten.
-	if _, err := tx.Exec(ctx, `UPDATE station_live SET elevation = GREATEST(0, $2 - distance + $3) WHERE station_id=$1 AND distance IS NOT NULL`,
+	if _, err := tx.Exec(ctx, `UPDATE station_live SET elevation = $2 - distance + $3 WHERE station_id=$1 AND distance IS NOT NULL`,
 		s.ID, newHeight, newOffset); err != nil {
 		return err
 	}
 	if recompute {
-		if _, err := tx.Exec(ctx, `UPDATE telemetry SET elevation = GREATEST(0, $2 - distance + $3) WHERE station_id=$1 AND distance IS NOT NULL`,
+		if _, err := tx.Exec(ctx, `UPDATE telemetry SET elevation = $2 - distance + $3 WHERE station_id=$1 AND distance IS NOT NULL`,
 			s.ID, newHeight, newOffset); err != nil {
 			return err
 		}
@@ -146,7 +145,7 @@ func (st *Store) UpdateCalibration(ctx context.Context, s *Station, userID int64
 }
 
 func (st *Store) ListCalibrations(ctx context.Context, stationID int64, limit int) ([]Calibration, error) {
-	rows, err := st.DB.Query(ctx, `SELECT c.id, COALESCE(u.name,'(user dihapus)'), c.old_sensor_height, c.new_sensor_height,
+	rows, err := st.DB.Query(ctx, `SELECT c.id, COALESCE(u.name, CASE WHEN c.note LIKE 'Otomatis:%' THEN 'Sistem' ELSE '(user dihapus)' END), c.old_sensor_height, c.new_sensor_height,
 	  c.old_offset, c.new_offset, c.reference_level, c.note, c.created_at
 	  FROM calibrations c LEFT JOIN users u ON u.id = c.user_id
 	  WHERE c.station_id=$1 ORDER BY c.created_at DESC LIMIT $2`, stationID, limit)
@@ -318,4 +317,47 @@ func (st *Store) SparkAll(ctx context.Context, ids []int64, from time.Time, buck
 		out[id] = append(out[id], p)
 	}
 	return out, rows.Err()
+}
+
+// StationMQTT: akun MQTT alat milik stasiun (kosong bila belum ada).
+func (st *Store) StationMQTT(ctx context.Context, id int64) (user, password string, err error) {
+	err = st.DB.QueryRow(ctx, `SELECT COALESCE(mqtt_user,''), COALESCE(mqtt_password,'') FROM stations WHERE id = $1`, id).Scan(&user, &password)
+	return
+}
+
+func (st *Store) SetStationMQTT(ctx context.Context, id int64, user, password string) error {
+	_, err := st.DB.Exec(ctx, `UPDATE stations SET mqtt_user = NULLIF($2,''), mqtt_password = NULLIF($3,'') WHERE id = $1`, id, user, password)
+	return err
+}
+
+// MQTTUserTaken: user sudah dipakai stasiun lain.
+func (st *Store) MQTTUserTaken(ctx context.Context, user string, exceptID int64) (bool, error) {
+	var n int
+	err := st.DB.QueryRow(ctx, `SELECT count(*) FROM stations WHERE mqtt_user = $1 AND id <> $2`, user, exceptID).Scan(&n)
+	return n > 0, err
+}
+
+func (st *Store) MarkDryCalib(ctx context.Context, id int64) error {
+	_, err := st.DB.Exec(ctx, `UPDATE stations SET dry_calib = true WHERE id = $1`, id)
+	return err
+}
+
+// ApplyDryCalib: jarak pertama dari sensor dijadikan tinggi sensor ke dasar (koreksi 0), jadi elevasi = 0.
+// Hanya berlaku sekali; tercatat di riwayat kalibrasi tanpa nama pengguna.
+func (st *Store) ApplyDryCalib(ctx context.Context, s *Station, dist float64) (bool, error) {
+	tx, err := st.DB.Begin(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback(ctx)
+	tag, err := tx.Exec(ctx, `UPDATE stations SET sensor_height=$2, level_offset=0, dry_calib=false, updated_at=now() WHERE id=$1 AND dry_calib`, s.ID, dist)
+	if err != nil || tag.RowsAffected() == 0 {
+		return false, err
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO calibrations (station_id, user_id, old_sensor_height, new_sensor_height,
+	  old_offset, new_offset, reference_level, note) VALUES ($1,NULL,$2,$3,$4,0,0,'Otomatis: sungai kering, data jarak pertama')`,
+		s.ID, s.SensorHeight, dist, s.LevelOffset); err != nil {
+		return false, err
+	}
+	return true, tx.Commit(ctx)
 }

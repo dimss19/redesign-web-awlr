@@ -90,3 +90,11 @@ func TestPanduanAsk(t *testing.T) {
 		t.Fatal("kunci tak dikenal harus kosong")
 	}
 }
+
+func TestCodeParts(t *testing.T) {
+	for code, want := range map[string][2]string{"AWLR-KDR-01": {"KDR", "01"}, "AWLR-SIMAN-123": {"SIMAN", "123"}, "SIMAN3": {"", ""}, "AWLR-KDR-1": {"", ""}} {
+		if l, n := codeParts(code); l != want[0] || n != want[1] {
+			t.Errorf("%s: %s %s", code, l, n)
+		}
+	}
+}

@@ -122,31 +122,31 @@ func (s *Server) botAnswer(r *http.Request, raw string, views []core.StationView
 	if len(views) == 0 {
 		return botReply{Text: "Belum ada stasiun yang bisa Anda lihat. Minta administrator menambahkan akses stasiun."}, true
 	}
-	codes := make([]string, 0, len(views))
+	names := make([]string, 0, len(views))
 	for _, v := range views {
-		codes = append(codes, v.Code)
+		names = append(names, v.Name)
 	}
 	return botReply{
-		Text:  "Maaf, saya belum paham. Coba sebut kode stasiun (" + strings.Join(firstN(codes, 5), ", ") + ") atau kata kunci seperti: muka air, alarm, pintu, baterai, offline. Ketik \"bantuan\" untuk contoh.",
+		Text:  "Maaf, saya belum paham. Coba sebut nama stasiun (" + strings.Join(firstN(names, 5), ", ") + ") atau kata kunci seperti: muka air, alarm, pintu, baterai, offline. Ketik \"bantuan\" untuk contoh.",
 		Chips: botChips,
 	}, false
 }
 
 const botHelp = `Contoh pertanyaan:
 • "ringkasan" atau "kondisi semua stasiun"
-• "muka air AWLR-KDR-01" atau cukup "kdr 1"
-• "statistik kdr01 hari ini" (tertinggi, terendah, rata-rata 24 jam)
-• "tren kdr01" (naik / turun dalam 3 jam)
-• "pintu kdr03" atau "status pintu"
+• "muka air <nama stasiun>"
+• "statistik <nama stasiun> hari ini" (tertinggi, terendah, rata-rata 24 jam)
+• "tren <nama stasiun>" (naik / turun dalam 3 jam)
+• "pintu <nama stasiun>" atau "status pintu"
 • "alarm aktif", "stasiun offline", "baterai lemah", "sinyal"
 • "stasiun siaga", "elevasi tertinggi"
-• "perintah terakhir kdr03", "ambang batas kdr01"
+• "perintah terakhir <nama stasiun>", "ambang batas <nama stasiun>"
 • "apa itu elevasi", "cara unduh laporan", "cara ganti password"`
 
 // ---- Satu stasiun ----
 
 func (s *Server) botStation(r *http.Request, q string, v core.StationView, at func(time.Time) string) string {
-	head := v.Name + " (" + v.Code + ")"
+	head := v.Name
 	switch {
 	case has(q, "perintah", "riwayat pintu", "log pintu"):
 		return head + "\n" + s.botCommands(r, v, at)
@@ -294,7 +294,7 @@ func (s *Server) botGlobal(r *http.Request, q string, views []core.StationView, 
 		var off []string
 		for _, v := range views {
 			if !v.Online {
-				off = append(off, "• "+v.Code+" "+v.Name+": "+botLastSeen(v, at))
+				off = append(off, "• "+v.Name+": "+botLastSeen(v, at))
 			}
 		}
 		if len(off) == 0 {
@@ -313,7 +313,7 @@ func (s *Server) botGlobal(r *http.Request, q string, views []core.StationView, 
 		var hit []string
 		for _, v := range views {
 			if v.Alert != "" {
-				hit = append(hit, "• "+v.Code+" "+v.Name+": "+v.AlertLabel+" ("+numOr(v.Elevation, 3, " m")+")")
+				hit = append(hit, "• "+v.Name+": "+v.AlertLabel+" ("+numOr(v.Elevation, 3, " m")+")")
 			}
 		}
 		if len(hit) == 0 {
@@ -333,7 +333,7 @@ func (s *Server) botGlobal(r *http.Request, q string, views []core.StationView, 
 		for _, v := range views {
 			if v.Gate != nil {
 				g := v.Gate
-				l := "• " + v.Code + " " + v.Name + ": bukaan " + numOr(g.Position, 1, "%") + ", " + botMode(g.Mode) + ", " + botMotor(g.Motor)
+				l := "• " + v.Name + ": bukaan " + numOr(g.Position, 1, "%") + ", " + botMode(g.Mode) + ", " + botMotor(g.Motor)
 				if !g.InterlockOK {
 					l += ", TERKUNCI: " + g.InterlockReason
 				}
@@ -365,9 +365,9 @@ func (s *Server) botGlobal(r *http.Request, q string, views []core.StationView, 
 			if v.Online {
 				st, online = "online", online+1
 			}
-			lines = append(lines, "• "+v.Code+" "+v.Name+": "+numOr(v.Elevation, 3, " m")+", "+v.AlertLabel+", "+st)
+			lines = append(lines, "• "+v.Name+": "+numOr(v.Elevation, 3, " m")+", "+v.AlertLabel+", "+st)
 		}
-		return fmt.Sprintf("%d stasiun (%d online):\n%s\nSebut kode stasiun untuk detail.", len(views), online, strings.Join(lines, "\n")), true, sure
+		return fmt.Sprintf("%d stasiun (%d online):\n%s\nSebut nama stasiun untuk detail.", len(views), online, strings.Join(lines, "\n")), true, sure
 	}
 	return "", false, false
 }
@@ -383,7 +383,7 @@ func (s *Server) botAlarms(r *http.Request, at func(time.Time) string) string {
 	}
 	lines := make([]string, 0, len(alarms))
 	for _, a := range alarms {
-		lines = append(lines, "• "+at(a.TriggeredAt)+" · "+a.StationCode+": "+a.Message)
+		lines = append(lines, "• "+at(a.TriggeredAt)+" · "+a.StationName+": "+a.Message)
 	}
 	more := ""
 	if total > len(alarms) {
@@ -556,7 +556,7 @@ func botSorted(views []core.StationView, val func(core.StationView) *float64, as
 func botList(list []core.StationView, f func(core.StationView) string) string {
 	var lines []string
 	for _, v := range firstN(list, 10) {
-		lines = append(lines, "• "+v.Code+" "+v.Name+": "+f(v))
+		lines = append(lines, "• "+v.Name+": "+f(v))
 	}
 	return strings.Join(lines, "\n")
 }

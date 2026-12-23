@@ -6,7 +6,8 @@
     <a class="snav {{if eq $d.Section "laporan"}}active{{end}}" href="/pengaturan?bagian=laporan">{{icon "download"}}<span><strong>Laporan &amp; Unduhan</strong><small>Kop, isi, dan format file</small></span></a>
     {{if $d.IsAdmin}}<a class="snav {{if eq $d.Section "koneksi"}}active{{end}}" href="/pengaturan?bagian=koneksi">{{icon "signal"}}<span><strong>Koneksi MQTT</strong><small>Broker dan batas offline</small></span></a>
     <a class="snav {{if eq $d.Section "perangkat"}}active{{end}}" href="/pengaturan?bagian=perangkat">{{icon "file"}}<span><strong>Format Perangkat</strong><small>Panduan payload JSON</small></span></a>
-    <a class="snav {{if eq $d.Section "backup"}}active{{end}}" href="/pengaturan?bagian=backup">{{icon "download"}}<span><strong>Backup Database</strong><small>Cadangan harian dan unduhan</small></span></a>{{end}}
+    <a class="snav {{if eq $d.Section "backup"}}active{{end}}" href="/pengaturan?bagian=backup">{{icon "download"}}<span><strong>Backup Database</strong><small>Cadangan harian dan unduhan</small></span></a>
+    <a class="snav {{if eq $d.Section "akun-mqtt"}}active{{end}}" href="/pengaturan?bagian=akun-mqtt">{{icon "key"}}<span><strong>Akun &amp; Topik MQTT</strong><small>User, password, dan topik alat</small></span></a>{{end}}
   </nav>
   <div class="settings-body">
   {{if eq $d.Section "identitas"}}
@@ -50,7 +51,7 @@
       </div>
     </div>
     {{if or (and $d.IsAdmin .Brand.Custom) .Brand.OwnLogo}}<label class="check"><input type="checkbox" name="brand_logo_reset" value="1"><span>Kembalikan ke logo bawaan</span></label>{{end}}
-    <div class="form-actions"><button class="btn btn-primary" type="submit">{{icon "check"}} Simpan Identitas</button></div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">{{icon "save"}} Simpan Identitas</button></div>
   </form>
 
   {{else if eq $d.Section "laporan"}}
@@ -139,7 +140,7 @@
       <div class="btn-row">
         {{if and (not $d.IsAdmin) $c.Own}}<button class="btn btn-ghost" type="submit" formaction="/pengaturan/laporan/bawaan" formnovalidate data-confirm="Hapus format milik Anda dan kembali memakai format bawaan?">Pakai format bawaan</button>{{end}}
         <button class="btn btn-ghost" type="submit" formaction="/pengaturan/laporan/pratinjau" formtarget="_blank">{{icon "file"}} Lihat Pratinjau PDF</button>
-        <button class="btn btn-primary" type="submit">{{icon "check"}} Simpan Format</button>
+        <button class="btn btn-primary" type="submit">{{icon "save"}} Simpan Format</button>
       </div>
     </div>
   </form>
@@ -170,19 +171,56 @@
       </label>
     </div>
     <div class="field-row">
-      <label class="field {{if index $e "mqtt_prefix"}}has-error{{end}}">
-        <span class="label">Awalan topik</span>
-        <input name="mqtt_prefix" value="{{$d.RT.TopicPrefix}}" class="mono" required>
-        {{with index $e "mqtt_prefix"}}<span class="help err">{{.}}</span>{{else}}<span class="help">Topik lengkap: awalan/KODE-STASIUN/tele</span>{{end}}
-      </label>
+      <div class="field"><span class="label">Awalan topik</span><span class="mono">{{$d.RT.TopicPrefix}}</span><span class="help">Diatur di <a href="/pengaturan?bagian=akun-mqtt">Akun &amp; Topik MQTT</a>.</span></div>
       <label class="field {{if index $e "stale_seconds"}}has-error{{end}}">
         <span class="label">Batas offline (detik)</span>
         <input name="stale_seconds" value="{{$d.RT.StaleSeconds}}" inputmode="numeric" required>
         {{with index $e "stale_seconds"}}<span class="help err">{{.}}</span>{{else}}<span class="help">Stasiun dianggap offline bila tidak ada data selama waktu ini. Sarankan 3x interval kirim perangkat.</span>{{end}}
       </label>
     </div>
-    <div class="form-actions"><button class="btn btn-primary" type="submit">{{icon "check"}} Simpan Pengaturan</button></div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">{{icon "save"}} Simpan Pengaturan</button></div>
   </form>
+  {{else if eq $d.Section "akun-mqtt"}}
+  {{$m := $d.MQTT}}
+  <section class="card">
+    <div class="card-head"><div><h3>Awalan Topik</h3><p class="help">Semua alat mengirim ke <span class="mono">awalan/KODE-STASIUN/...</span>. Bila diganti, aturan akses semua akun ikut diperbarui, tetapi alat di lapangan harus diubah juga.</p></div></div>
+    <form method="post" action="/pengaturan/topik" class="form form-inline" data-confirm="Ganti awalan topik? Semua alat harus memakai awalan baru agar datanya masuk.">
+      <input type="hidden" name="_csrf" value="{{.CSRF}}">
+      <label class="field"><span class="label">Awalan topik</span><input name="mqtt_prefix" value="{{$d.RT.TopicPrefix}}" class="mono" required></label>
+      <button class="btn btn-ghost" type="submit">Simpan Awalan</button>
+    </form>
+  </section>
+  <section class="card">
+    <div class="card-head"><div><h3>Akun Alat per Stasiun</h3><p class="help">Isikan user, password, dan topik ini ke alat di lapangan. User sama dengan kode stasiun (huruf kecil) dan ikut berubah bila kode diganti. Akun dibuat otomatis saat stasiun ditambahkan dan hanya bisa mengirim ke topik stasiunnya. Kosongkan password lalu simpan untuk membuat password acak.</p></div></div>
+    {{if not $m.Enabled}}<p class="empty-inline">Belum diaktifkan di server (AWLR_MQTT_PASSWD_FILE dan AWLR_MQTT_ACL_FILE belum diisi).</p>
+    {{else}}
+    {{with $m.Err}}<p class="help err">{{.}}</p>{{end}}
+    {{range $m.Rows}}
+    <form method="post" action="/pengaturan/akun-mqtt/{{.ID}}" class="mqtt-acc">
+      <input type="hidden" name="_csrf" value="{{$.CSRF}}">
+      <div class="mqtt-acc-head"><strong>{{.Name}}</strong><span class="help">Topik: <span class="mono">{{.Topic}}/...</span>{{if not .User}} &middot; <span class="err">belum punya akun, klik Simpan untuk membuat</span>{{end}}</span></div>
+      <label class="field"><span class="label">User</span><span class="pw-row"><input id="mu-{{.ID}}" value="{{.User}}" class="mono" readonly placeholder="dibuat saat disimpan"><button class="btn btn-ghost btn-sm" type="button" data-copy="#mu-{{.ID}}">Salin</button></span></label>
+      <label class="field"><span class="label">Password</span><span class="pw-row"><input name="password" type="password" id="mp-{{.ID}}" value="{{.Pass}}" maxlength="64" class="mono" autocomplete="new-password" spellcheck="false" placeholder="otomatis"><button class="btn btn-ghost btn-sm" type="button" data-reveal="{{.ID}}" aria-pressed="false" aria-controls="mt-{{.ID}}" title="Lihat password dan topik" aria-label="Lihat password dan topik {{.Name}}">{{icon "eye"}}</button><button class="btn btn-ghost btn-sm" type="button" data-gen="#mp-{{.ID}}">Acak</button><button class="btn btn-ghost btn-sm" type="button" data-copy="#mp-{{.ID}}">Salin</button></span></label>
+      <button class="btn btn-primary btn-sm" type="submit">Simpan</button>
+      <div class="mqtt-topics" id="mt-{{.ID}}" hidden>
+        <div><strong>Alat kirim ke</strong>
+          <code class="mono">{{.Topic}}/tele</code><small>data tinggi air, baterai, sinyal</small>
+          <code class="mono">{{.Topic}}/status</code><small>online / offline</small>
+          {{if .Gate}}<code class="mono">{{.Topic}}/state</code><small>kondisi pintu</small>
+          <code class="mono">{{.Topic}}/cmd/ack</code><small>balasan perintah</small>
+          <code class="mono">{{.Topic}}/settings/state</code><small>setpoint yang berlaku</small>
+          <code class="mono">{{.Topic}}/alarm</code><small>alarm alat</small>{{end}}
+        </div>
+        {{if .Gate}}<div><strong>Alat berlangganan</strong>
+          <code class="mono">{{.Topic}}/cmd</code><small>perintah buka/tutup</small>
+          <code class="mono">{{.Topic}}/settings/set</code><small>setpoint otomatis</small>
+        </div>{{end}}
+      </div>
+    </form>
+    {{else}}<p class="empty-inline">Belum ada stasiun.</p>{{end}}
+    <p class="help">Mengganti password: alat yang masih tersambung tetap jalan, tetapi saat menyambung ulang harus memakai password baru.</p>
+    {{end}}
+  </section>
   {{else if eq $d.Section "backup"}}
   <section class="card">
     <div class="card-head">

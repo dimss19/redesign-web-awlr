@@ -172,7 +172,6 @@ func severityLabel(s string) string {
 
 // Ikon garis (gaya Lucide, lisensi ISC) — sengaja tanpa emoji.
 var icons = map[string]string{
-	"terra":     `<rect x="4" y="8" width="16" height="12" rx="4"/><path d="M12 8V6"/><path d="M12 1.6s-1.7 1.9-1.7 3a1.7 1.7 0 0 0 3.4 0c0-1.1-1.7-3-1.7-3z"/><circle cx="9" cy="12.6" r="1"/><circle cx="15" cy="12.6" r="1"/><path d="M8.3 16.4q1.2 1 2.4 0t2.6 0t2.4 0"/><path d="M2 12.5v3M22 12.5v3"/>`, // kepala bot, antena tetes air, mulut gelombang
 	"map":       `<polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/>`,
 	"activity":  `<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>`,
 	"bell":      `<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>`,
@@ -193,6 +192,8 @@ var icons = map[string]string{
 	"edit":      `<path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>`,
 	"trash":     `<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>`,
 	"x":         `<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>`,
+	"bot":       `<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4"/><circle cx="12" cy="3" r="1"/><circle cx="9" cy="14" r="1.2"/><circle cx="15" cy="14" r="1.2"/><path d="M2 13v3M22 13v3"/>`,
+	"save":      `<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>`,
 	"check":     `<polyline points="20 6 9 17 4 12"/>`,
 	"menu":      `<line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/>`,
 	"ruler":     `<path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/>`,
@@ -201,6 +202,7 @@ var icons = map[string]string{
 	"gatewater": `<path d="M4.5 3v18M19.5 3v18"/><rect x="7.5" y="4.5" width="9" height="8" rx="1"/><path d="M7.5 8.5h9"/><path d="M4.5 17.5c1.3-1.1 2.5-1.1 3.8 0s2.5 1.1 3.7 0 2.5-1.1 3.7 0 2.5 1.1 3.8 0"/>`,
 	"gate":      `<path d="M3 21h18"/><path d="M5 21V4h14v17"/><path d="M5 10h14"/><path d="M5 15h14"/>`,
 	"refresh":   `<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>`,
+	"eye":       `<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>`,
 	"key":       `<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>`,
 	"left":      `<polyline points="15 18 9 12 15 6"/>`,
 	"chev":      `<polyline points="6 9 12 15 18 9"/>`,

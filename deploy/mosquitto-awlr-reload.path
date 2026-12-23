@@ -1,0 +1,11 @@
+# Muat ulang mosquitto saat akun MQTT diubah dari web (Pengaturan > Akun MQTT).
+# Pasang: cp deploy/mosquitto-awlr-reload.* /etc/systemd/system/ && systemctl enable --now mosquitto-awlr-reload.path
+[Unit]
+Description=Pantau file akun MQTT AWLR
+
+[Path]
+PathChanged=/etc/mosquitto/awlr.passwd
+PathChanged=/etc/mosquitto/awlr.acl
+
+[Install]
+WantedBy=multi-user.target

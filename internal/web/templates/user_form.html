@@ -98,7 +98,7 @@
    </div>
     <div class="form-actions">
       <a class="btn btn-ghost" href="/pengguna">Batal</a>
-      <button class="btn btn-primary" type="submit">{{icon "check"}} {{if $f.IsNew}}Tambah Pengguna{{else}}Simpan Perubahan{{end}}</button>
+      <button class="btn btn-primary" type="submit">{{icon "save"}} {{if $f.IsNew}}Tambah Pengguna{{else}}Simpan Perubahan{{end}}</button>
     </div>
   </form>
   {{if and (not $f.IsNew) (not $f.IsSelf)}}

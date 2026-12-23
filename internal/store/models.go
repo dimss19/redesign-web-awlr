@@ -92,6 +92,7 @@ type Station struct {
 	GateMin      float64
 	GateMax      float64
 	IsActive     bool
+	DryCalib     bool // menunggu data pertama untuk kalibrasi sungai kering
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 	Live         Live
@@ -123,13 +124,12 @@ func clampPtr0(p *float64) {
 }
 
 func clampPoint(p *Point) {
-	clampPtr0(p.Distance)
-	clampPtr0(p.Elevation)
+	clampPtr0(p.Distance) // jarak minus = gangguan sensor; elevasi boleh minus
 }
 
 // Elevation menghitung elevasi muka air dari jarak sensor ke muka air.
 func (s *Station) Elevation(distance float64) float64 {
-	return clamp0(s.SensorHeight - clamp0(distance) + s.LevelOffset)
+	return s.SensorHeight - clamp0(distance) + s.LevelOffset // boleh minus: air di bawah titik nol
 }
 
 // AlertThreshold adalah satu tingkat batas siaga yang aktif.

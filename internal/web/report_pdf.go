@@ -255,9 +255,9 @@ func (d *reportPDF) titleInfo(key string, total int) {
 	// ---- Informasi ----
 	info := [][2][2]string{
 		{{"Stasiun", d.st.Name}, {"Periode", d.req.From.In(d.req.Zone.Loc).Format(d.tl) + " s/d " + d.req.To.In(d.req.Zone.Loc).Format("15:04:05") + " " + d.req.Zone.Code}},
-		{{"Kode", d.st.Code}, {"Isi data", dataLabel(key)}},
+		{{"Jenis", d.st.KindLabel()}, {"Isi data", dataLabel(key)}},
 		{{"Lokasi", ifStr(d.st.Location != "", d.st.Location, "-")}, {"Jumlah data", strconv.Itoa(total) + " baris data mentah"}},
-		{{"Koordinat", fmt.Sprintf("%.6f, %.6f", d.st.Latitude, d.st.Longitude)}, {"Jenis", d.st.KindLabel()}},
+		{{"Koordinat", fmt.Sprintf("%.6f, %.6f", d.st.Latitude, d.st.Longitude)}},
 	}
 	half := d.cw / 2
 	lw := 24.0

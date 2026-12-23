@@ -196,10 +196,18 @@ func (s *Service) onTele(ctx context.Context, st *store.Station, payload []byte)
 	switch {
 	case p.Dist != nil:
 		d := math.Max(0, *p.Dist) // pembacaan minus dianggap 0
+		if st.DryCalib && d > 0 {
+			if ok, err := s.Store.ApplyDryCalib(ctx, st, d); err != nil {
+				s.Log.Error("kalibrasi sungai kering", "station", st.Code, "err", err)
+			} else if ok {
+				st.SensorHeight, st.LevelOffset = d, 0
+				s.Log.Info("kalibrasi sungai kering", "station", st.Code, "tinggi_sensor", d)
+			}
+		}
 		e := st.Elevation(d)
 		pt.Distance, pt.Elevation = &d, &e
 	case p.WL != nil:
-		e := math.Max(0, *p.WL+st.LevelOffset)
+		e := *p.WL + st.LevelOffset
 		pt.Elevation = &e
 	}
 	if st.IsGate() {

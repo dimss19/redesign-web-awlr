@@ -38,7 +38,7 @@
     </nav>
     {{end}}
     <div class="topbar-right">
-      <button class="theme-btn" id="bot-fab" type="button" title="TerraAI" aria-label="Buka TerraAI" aria-expanded="false" aria-controls="bot-panel">{{icon "terra"}}</button>
+      <button class="theme-btn" id="bot-fab" type="button" title="TerraAI" aria-label="Buka TerraAI" aria-expanded="false" aria-controls="bot-panel">{{icon "bot"}}</button>
       <button class="theme-btn" type="button" data-theme-toggle title="Ganti mode terang / gelap" aria-label="Ganti mode terang atau gelap"><span class="i-moon">{{icon "moon"}}</span><span class="i-sun">{{icon "sun"}}</span></button>
       <span class="clock" id="clock" title="Waktu ditampilkan dalam {{tz}}">--.--.-- {{tz}}</span>
       <details class="user-menu" id="user-menu">
@@ -92,7 +92,7 @@
 </dialog>
 
 <section class="bot-panel" id="bot-panel" hidden aria-label="TerraAI" data-user="{{.User.Name}}">
-  <header class="bot-head"><span class="bot-avatar" id="bot-avatar">{{icon "terra"}}<i class="bot-dot"></i></span><div class="bot-id"><strong>TerraAI</strong><small>Online &middot; siap membantu</small></div><button type="button" class="bot-close" id="bot-close" aria-label="Tutup">{{icon "x"}}</button></header>
+  <header class="bot-head"><span class="bot-avatar" id="bot-avatar"><img src="/static/img/terraai.png?v={{.AssetV}}" alt=""><i class="bot-dot"></i></span><div class="bot-id"><strong>TerraAI</strong><small>Online &middot; siap membantu</small></div><button type="button" class="bot-close" id="bot-close" aria-label="Tutup">{{icon "x"}}</button></header>
   <div class="bot-log" id="bot-log" aria-live="polite"></div>
   <form class="bot-form" id="bot-form"><input id="bot-q" maxlength="300" autocomplete="off" placeholder="Tanya, mis. muka air kdr 1" aria-label="Pertanyaan"><button class="btn btn-primary btn-sm" type="submit">Kirim</button></form>
 </section>

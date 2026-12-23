@@ -21,7 +21,8 @@ type settingsData struct {
 	HasPass   bool
 	Report    ReportCfg
 	OwnName   string // nama instansi milik operator (kosong = bawaan)
-	Section   string // identitas | laporan | koneksi | perangkat | backup
+	Section   string // identitas | laporan | koneksi | perangkat | backup | akun-mqtt
+	MQTT      mqttView
 	Backups   []backup.File
 	BackupErr string
 	IsAdmin   bool
@@ -44,7 +45,7 @@ func settingsSection(r *http.Request) string {
 		return "laporan"
 	}
 	switch b {
-	case "laporan", "koneksi", "perangkat", "backup":
+	case "laporan", "koneksi", "perangkat", "backup", "akun-mqtt":
 		return b
 	case "unduhan":
 		return "laporan"
@@ -69,7 +70,11 @@ func (s *Server) settingsView(r *http.Request, section string, errs map[string]s
 			backupErr = err.Error()
 		}
 	}
-	return settingsData{Backups: backups, BackupErr: backupErr, OwnName: own, RT: rt, Connected: s.Svc.MQTTConnected(), Errors: errs, HasPass: rt.MQTTPassword != "",
+	var mv mqttView
+	if section == "akun-mqtt" {
+		mv = s.mqttView(r.Context())
+	}
+	return settingsData{MQTT: mv, Backups: backups, BackupErr: backupErr, OwnName: own, RT: rt, Connected: s.Svc.MQTTConnected(), Errors: errs, HasPass: rt.MQTTPassword != "",
 		Report: s.reportFor(r), Section: section, IsAdmin: currentUser(r).IsAdmin(), Stations: stations,
 		Columns: exportColumns, Accents: reportAccents, Intervals: reportIntervals}
 }
@@ -85,7 +90,7 @@ func (s *Server) settingsSubmit(w http.ResponseWriter, r *http.Request) {
 		MQTTURL:      strings.TrimSpace(r.PostFormValue("mqtt_url")),
 		MQTTUsername: strings.TrimSpace(r.PostFormValue("mqtt_username")),
 		MQTTPassword: r.PostFormValue("mqtt_password"),
-		TopicPrefix:  strings.Trim(strings.TrimSpace(r.PostFormValue("mqtt_prefix")), "/"),
+		TopicPrefix:  old.TopicPrefix, // diatur di bagian Akun & Topik MQTT
 	}
 	if r.PostFormValue("mqtt_password_keep") == "1" && rt.MQTTPassword == "" {
 		rt.MQTTPassword = old.MQTTPassword
@@ -93,9 +98,6 @@ func (s *Server) settingsSubmit(w http.ResponseWriter, r *http.Request) {
 	errs := map[string]string{}
 	if u, err := url.Parse(rt.MQTTURL); err != nil || u.Host == "" || !validScheme(u.Scheme) {
 		errs["mqtt_url"] = "Format alamat: tcp://host:1883, ssl://host:8883, atau ws:// / wss://."
-	}
-	if rt.TopicPrefix == "" || strings.ContainsAny(rt.TopicPrefix, "+# ") {
-		errs["mqtt_prefix"] = "Awalan topik wajib diisi dan tidak boleh berisi spasi, + atau #."
 	}
 	stale, err := strconv.Atoi(strings.TrimSpace(r.PostFormValue("stale_seconds")))
 	if err != nil || stale < 10 || stale > 86400 {
@@ -113,7 +115,7 @@ func (s *Server) settingsSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, "ubah_pengaturan", "config", "", map[string]any{"mqtt_url": rt.MQTTURL, "mqtt_username": rt.MQTTUsername,
-		"mqtt_prefix": rt.TopicPrefix, "stale_seconds": rt.StaleSeconds, "password_diubah": rt.MQTTPassword != old.MQTTPassword})
+		"stale_seconds": rt.StaleSeconds, "password_diubah": rt.MQTTPassword != old.MQTTPassword})
 	redirectFlash(w, r, "/pengaturan?bagian=koneksi", "Pengaturan tersimpan. Koneksi broker disambung ulang bila alamat atau akun berubah.")
 }
 

@@ -6,7 +6,7 @@
       <span class="label">Stasiun</span>
       <select name="stasiun" data-autosubmit>
         <option value="">Semua stasiun</option>
-        {{range $d.Stations}}<option value="{{.Code}}" {{if eq .Code $d.Filter}}selected{{end}}>{{.Name}} ({{.Code}})</option>{{end}}
+        {{range $d.Stations}}<option value="{{.Code}}" {{if eq .Code $d.Filter}}selected{{end}}>{{.Name}}</option>{{end}}
       </select>
     </label>
     <noscript><button class="btn btn-ghost btn-sm" type="submit">Saring</button></noscript>
@@ -23,7 +23,7 @@
         <span class="badge badge-{{.Severity}}">{{severityLabel .Severity}}</span>
         <div class="alarm-body">
           <strong>{{.Message}}</strong>
-          <span class="muted"><a href="/monitoring/{{.StationCode}}">{{.StationName}}</a> &middot; {{.StationCode}} &middot; sejak {{fmtTime .TriggeredAt}}{{if .Value}} &middot; nilai {{numP .Value 2}} m{{end}}</span>
+          <span class="muted"><a href="/monitoring/{{.StationCode}}">{{.StationName}}</a> &middot; sejak {{fmtTime .TriggeredAt}}{{if .Value}} &middot; nilai {{numP .Value 2}} m{{end}}</span>
         </div>
       </li>
       {{end}}

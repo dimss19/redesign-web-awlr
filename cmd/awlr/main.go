@@ -23,6 +23,7 @@ import (
 	"awlr/internal/core"
 	"awlr/internal/db"
 	"awlr/internal/hub"
+	"awlr/internal/mqttacct"
 	"awlr/internal/store"
 	"awlr/internal/web"
 )
@@ -83,6 +84,9 @@ func run(log *slog.Logger, cfg config.Config, args []string) error {
 	ws := web.New(st, svc, h, log, cfg.SecureCookie)
 	ws.DatabaseURL, ws.BackupDir = cfg.DatabaseURL, cfg.BackupDir
 	ws.LLM = web.NewLLM(cfg.LLMKey, cfg.LLMModel)
+	if cfg.MQTTPasswdFile != "" && cfg.MQTTACLFile != "" {
+		ws.MQTTAcct = &mqttacct.Files{Passwd: cfg.MQTTPasswdFile, ACL: cfg.MQTTACLFile}
+	}
 	srv := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           ws.Routes(),

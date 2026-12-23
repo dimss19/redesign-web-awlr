@@ -1,6 +1,7 @@
 package web
 
 import (
+	"fmt"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -33,11 +34,12 @@ func (s *Server) stationList(w http.ResponseWriter, r *http.Request) {
 }
 
 type stationForm struct {
-	S      *store.Station
-	IsNew  bool
-	Errors map[string]string
-	Prefix string
-	Coord  string // isian lokasi apa adanya, ditampilkan lagi bila ada kesalahan
+	S       *store.Station
+	IsNew   bool
+	Errors  map[string]string
+	Prefix  string
+	Coord   string // isian lokasi apa adanya, ditampilkan lagi bila ada kesalahan
+	Lok, No string // bagian kode stasiun
 }
 
 func (s *Server) renderStationForm(w http.ResponseWriter, r *http.Request, status int, f stationForm) {
@@ -45,6 +47,11 @@ func (s *Server) renderStationForm(w http.ResponseWriter, r *http.Request, statu
 		f.Errors = map[string]string{}
 	}
 	f.Prefix = s.Svc.Runtime().TopicPrefix
+	if r.Method == http.MethodPost {
+		f.Lok, f.No = r.PostFormValue("lokasi"), r.PostFormValue("nomor")
+	} else if f.S != nil {
+		f.Lok, f.No = codeParts(f.S.Code)
+	}
 	if f.Coord == "" && !f.IsNew && f.S != nil {
 		f.Coord = strconv.FormatFloat(f.S.Latitude, 'f', 6, 64) + ", " + strconv.FormatFloat(f.S.Longitude, 'f', 6, 64)
 	}
@@ -72,7 +79,19 @@ func (s *Server) stationEdit(w http.ResponseWriter, r *http.Request) {
 	s.renderStationForm(w, r, http.StatusOK, stationForm{S: st})
 }
 
-var codeRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{1,31}$`)
+// Kode stasiun: AWLR-<LOKASI>-<NOMOR>, mis. AWLR-KDR-01. User MQTT alat = kode huruf kecil.
+var (
+	codeRe = regexp.MustCompile(`^AWLR-([A-Z0-9]{2,12})-([0-9]{2,3})$`)
+	lokRe  = regexp.MustCompile(`^[A-Z0-9]{2,12}$`)
+)
+
+// codeParts memecah kode menjadi lokasi dan nomor; kosong bila kode lama tidak sesuai format.
+func codeParts(code string) (lok, no string) {
+	if m := codeRe.FindStringSubmatch(code); m != nil {
+		return m[1], m[2]
+	}
+	return "", ""
+}
 
 // readStationForm membaca dan memvalidasi isian form stasiun.
 // formReader membaca isian form dan mengumpulkan pesan kesalahan per kolom.
@@ -127,7 +146,9 @@ func (f *formReader) first(keys ...string) string {
 func (s *Server) readStationForm(r *http.Request, st *store.Station, isNew bool) map[string]string {
 	f := newFormReader(r)
 	s.readStationInfo(f, st)
-	if isNew {
+	if isNew && f.str("dry") == "1" {
+		st.DryCalib, st.SensorHeight, st.LevelOffset = true, 0, 0
+	} else if isNew {
 		st.SensorHeight = f.reqNum("sensor_height", "Tinggi sensor ke dasar", 0, 1000)
 		st.LevelOffset = 0
 		if f.str("level_offset_cm") != "" {
@@ -146,9 +167,13 @@ func (s *Server) readStationForm(r *http.Request, st *store.Station, isNew bool)
 
 // readStationInfo: kode, nama, jenis, lokasi, dan koordinat.
 func (s *Server) readStationInfo(f *formReader, st *store.Station) {
-	st.Code = strings.ToUpper(f.str("code"))
-	if !codeRe.MatchString(st.Code) {
-		f.errs["code"] = "Kode 2-32 karakter: huruf, angka, tanda - atau _ (tanpa spasi)."
+	lok := strings.ToUpper(f.str("lokasi"))
+	no, err := strconv.Atoi(f.str("nomor"))
+	st.Code = fmt.Sprintf("AWLR-%s-%02d", lok, no)
+	if !lokRe.MatchString(lok) {
+		f.errs["code"] = "Lokasi 2-12 huruf atau angka, tanpa spasi (mis. KDR)."
+	} else if err != nil || no < 1 || no > 999 {
+		f.errs["code"] = "Nomor wajib diisi, 1 sampai 999."
 	} else if exists, err := s.Store.CodeExists(f.r.Context(), st.Code, st.ID); err == nil && exists {
 		f.errs["code"] = "Kode sudah dipakai stasiun lain."
 	}
@@ -236,9 +261,24 @@ func (s *Server) stationCreate(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
+	if st.DryCalib {
+		if err := s.Store.MarkDryCalib(r.Context(), st.ID); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+	}
 	s.audit(r, "tambah_stasiun", "station", st.Code, map[string]any{"nama": st.Name, "jenis": st.Kind})
 	s.Svc.Reevaluate(r.Context(), st.ID)
-	redirectFlash(w, r, "/stasiun", "Stasiun "+st.Name+" berhasil ditambahkan.")
+	if err := s.syncMQTT(r.Context(), st, ""); err != nil {
+		s.Log.Error("akun MQTT", "err", err)
+		redirectFlashErr(w, r, mqttBack, "Stasiun ditambahkan, tetapi akun MQTT gagal dibuat ("+err.Error()+"). Atur di sini.")
+		return
+	}
+	msg := "Stasiun " + st.Name + " berhasil ditambahkan."
+	if s.MQTTAcct != nil {
+		msg += " User dan password MQTT alat ada di Pengaturan > Akun & Topik MQTT."
+	}
+	redirectFlash(w, r, "/stasiun", msg)
 }
 
 func (s *Server) stationUpdate(w http.ResponseWriter, r *http.Request) {
@@ -259,6 +299,13 @@ func (s *Server) stationUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	s.audit(r, "ubah_stasiun", "station", st.Code, map[string]any{"kode_lama": old.Code, "nama": st.Name, "jenis": st.Kind, "aktif": st.IsActive})
 	s.Svc.Reevaluate(r.Context(), st.ID)
+	if old.Code != st.Code { // user dan topik akun alat ikut kode stasiun
+		if err := s.syncMQTT(r.Context(), st, ""); err != nil {
+			s.Log.Error("akun MQTT", "err", err)
+			redirectFlashErr(w, r, mqttBack, "Stasiun tersimpan, tetapi topik akun MQTT gagal diperbarui ("+err.Error()+").")
+			return
+		}
+	}
 	msg := "Perubahan stasiun " + st.Name + " tersimpan."
 	settingsChanged := !eqPtr(old.AutoSPHigh, st.AutoSPHigh) || !eqPtr(old.AutoSPLow, st.AutoSPLow) || old.GateMin != st.GateMin || old.GateMax != st.GateMax
 	if st.IsGate() && settingsChanged {
@@ -290,10 +337,12 @@ func (s *Server) stationDelete(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/stasiun/"+strconv.FormatInt(st.ID, 10), http.StatusSeeOther)
 		return
 	}
+	mUser, _, _ := s.Store.StationMQTT(r.Context(), st.ID)
 	if err := s.Store.DeleteStation(r.Context(), st.ID); err != nil {
 		s.serverError(w, r, err)
 		return
 	}
+	s.dropMQTT(r, mUser)
 	s.audit(r, "hapus_stasiun", "station", st.Code, map[string]any{"nama": st.Name})
 	s.Hub.Publish("station_removed", map[string]string{"code": st.Code})
 	s.Svc.AlarmsChanged()

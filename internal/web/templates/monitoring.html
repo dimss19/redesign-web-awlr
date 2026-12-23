@@ -7,7 +7,6 @@
       <div class="st-head-main">
         <h2>{{$s.Name}}</h2>
         <div class="st-meta">
-          <span class="st-code mono">{{$s.Code}}</span>
           <span class="sep"></span>
           <a class="st-loc" href="{{mapsURL $s.Latitude $s.Longitude}}" target="_blank" rel="noopener" title="Buka lokasi di Google Maps">{{icon "pin"}} {{if $s.Location}}{{$s.Location}}{{else}}Lihat lokasi{{end}} {{icon "external"}}</a>
         </div>
@@ -193,7 +192,7 @@
             </div>
             <div class="gate-sp-foot">
               <span class="help">Berlaku saat pintu diatur Otomatis. Tinggi air diukur dari dasar saluran. Kosongkan dua kolom tinggi air kalau tidak ingin pintu bergerak sendiri.</span>
-              <div class="sp-send"><span class="sp-result" id="sp-result" role="status" hidden></span><button class="btn btn-primary" type="submit">{{icon "check"}} Simpan Aturan</button></div>
+              <div class="sp-send"><span class="sp-result" id="sp-result" role="status" hidden></span><button class="btn btn-primary" type="submit">{{icon "save"}} Simpan Aturan</button></div>
             </div>
           </form>
         </div>
@@ -316,7 +315,7 @@
             <label class="check"><input type="checkbox" name="recompute" value="1">
               <span>Hitung ulang seluruh data riwayat dengan nilai baru<small class="help">Grafik dan tabel lama akan ikut berubah.</small></span></label>
             {{end}}
-            <button class="btn btn-primary" type="submit">{{icon "check"}} Simpan Kalibrasi</button>
+            <button class="btn btn-primary" type="submit">{{icon "save"}} Simpan Kalibrasi</button>
           </form>
         </div>
         <div class="card calib-history-card">

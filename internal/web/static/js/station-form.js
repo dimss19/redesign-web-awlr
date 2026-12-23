@@ -61,9 +61,19 @@
   });
 
   // Pratinjau topik MQTT
-  const codeIn = document.getElementById("f-code");
-  const topic = document.getElementById("topic-preview");
-  if (topic) codeIn.addEventListener("input", () => { topic.textContent = `${pd.prefix}/${codeIn.value.trim().toUpperCase() || "KODE"}/tele`; });
+  // Sungai kering: isian tinggi sensor tidak diperlukan.
+  const measured = document.querySelector("[data-measured]");
+  document.querySelectorAll('input[name="dry"]').forEach((r) => r.addEventListener("change", () => {
+    if (measured) measured.hidden = document.querySelector('input[name="dry"]:checked').value === "1";
+  }));
+
+  // Pratinjau kode AWLR-LOKASI-NN dari dua isian.
+  const lok = document.getElementById("f-lok"), no = document.getElementById("f-no"), code = document.getElementById("code-preview");
+  const upd = () => {
+    const n = parseInt(no.value, 10);
+    if (code) code.textContent = `AWLR-${lok.value.trim().toUpperCase() || "LOKASI"}-${n > 0 ? String(n).padStart(2, "0") : "01"}`;
+  };
+  lok.addEventListener("input", upd); no.addEventListener("input", upd);
 
   // Input nonaktif tidak ikut terkirim; aktifkan sebentar agar nilainya tetap tersimpan.
   document.getElementById("station-form").addEventListener("submit", () => {

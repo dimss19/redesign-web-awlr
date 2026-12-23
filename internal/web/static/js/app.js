@@ -284,5 +284,34 @@
     return s.alert || "online";
   }
 
+  // Tombol acak: data-gen="#id" mengisi input itu dengan password acak (tanpa huruf yang mirip).
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-gen]");
+    const el = b && document.querySelector(b.dataset.gen);
+    if (!el) return;
+    const abc = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+    el.value = Array.from(crypto.getRandomValues(new Uint8Array(20)), (x) => abc[x % abc.length]).join("");
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+  // Tombol mata: data-reveal="ID" menampilkan password #mp-ID dan daftar topik #mt-ID.
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-reveal]");
+    if (!b) return;
+    const on = b.getAttribute("aria-pressed") !== "true";
+    b.setAttribute("aria-pressed", String(on));
+    const pw = document.getElementById("mp-" + b.dataset.reveal), list = document.getElementById("mt-" + b.dataset.reveal);
+    if (pw) pw.type = on ? "text" : "password";
+    if (list) list.hidden = !on;
+  });
+
+  // Tombol salin: data-copy="#id" menyalin teks elemen itu.
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-copy]");
+    if (!b) return;
+    const el = document.querySelector(b.dataset.copy);
+    if (el && navigator.clipboard) navigator.clipboard.writeText((el.value ?? el.textContent).trim()).then(() => toast("Tersalin", "ok"), () => toast("Gagal menyalin, pilih teks lalu salin manual", "err"));
+  });
+
   window.App = { tz, csrf, fmt, fmtTime, fmtShort, timeAgo, esc, api, toast, confirm: confirmDialog, on, pageData, statusClass, isAdmin: body.dataset.role === "admin" };
 })();

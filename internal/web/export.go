@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"awlr/internal/store"
 
@@ -105,7 +106,14 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request) {
 }
 
 func fileName(st *store.Station, req reportReq, ext string) string {
-	return fmt.Sprintf("laporan_%s_%s_%s.%s", st.Code, req.From.In(req.Zone.Loc).Format("20060102"), req.To.In(req.Zone.Loc).Format("20060102"), ext)
+	// nama stasiun jadi aman untuk nama file: selain huruf/angka diganti "_"
+	name := strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return r
+		}
+		return '_'
+	}, st.Name)
+	return fmt.Sprintf("laporan_%s_%s_%s.%s", name, req.From.In(req.Zone.Loc).Format("20060102"), req.To.In(req.Zone.Loc).Format("20060102"), ext)
 }
 
 // rowsFor mengambil baris data sesuai pilihan isi data. Mengembalikan kunci isi data yang benar-benar dipakai.
@@ -229,7 +237,7 @@ func (s *Server) writeXLSX(w http.ResponseWriter, r *http.Request, st *store.Sta
 	}
 	meta = append(meta, []any{},
 		[]any{excelize.Cell{StyleID: bold, Value: cfg.Title}},
-		[]any{"Stasiun", fmt.Sprintf("%s (%s)", st.Name, st.Code)},
+		[]any{"Stasiun", st.Name},
 		[]any{"Lokasi", st.Location},
 		[]any{"Periode", periodLabels[req.Period] + ": " + req.From.In(req.Zone.Loc).Format(tl) + " s/d " + req.To.In(req.Zone.Loc).Format(tl) + " " + req.Zone.Code},
 		[]any{"Isi data", dataLabel(key)},

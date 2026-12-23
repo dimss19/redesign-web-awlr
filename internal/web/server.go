@@ -2,6 +2,7 @@
 package web
 
 import (
+	"awlr/internal/mqttacct"
 	"bytes"
 	"context"
 	"embed"
@@ -43,7 +44,8 @@ type Server struct {
 	SecureCookie bool
 	DatabaseURL  string // untuk pg_dump
 	BackupDir    string
-	LLM          *LLM // nil = bot tanpa AI
+	LLM          *LLM            // nil = bot tanpa AI
+	MQTTAcct     *mqttacct.Files // nil = menu Akun MQTT nonaktif
 
 	tmplMu sync.Mutex
 	tmpls  map[string]*template.Template
@@ -133,6 +135,8 @@ func (s *Server) Routes() http.Handler {
 				r.Post("/pengaturan", s.settingsSubmit)
 				r.Post("/pengaturan/backup", s.backupCreate)
 				r.Get("/pengaturan/backup/{name}", s.backupDownload)
+				r.Post("/pengaturan/topik", s.mqttPrefixSave)
+				r.Post("/pengaturan/akun-mqtt/{id}", s.mqttAcctSave)
 				r.Get("/log-aktivitas", s.auditPage)
 			})
 		})

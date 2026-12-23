@@ -8,11 +8,11 @@
     <section class="card">
       <div class="card-head"><div><h3>Identitas Stasiun</h3><p class="help">Kode dipakai perangkat untuk mengirim data lewat MQTT, jadi harus sama persis dengan pengaturan di perangkat.</p></div></div>
       <div class="field-row">
-        <label class="field {{if index $e "code"}}has-error{{end}}">
+        <div class="field {{if index $e "code"}}has-error{{end}}">
           <span class="label">Kode stasiun</span>
-          <input name="code" value="{{$s.Code}}" maxlength="32" required class="mono" id="f-code" placeholder="contoh AWLR-KDR-01">
-          <span class="help">{{with index $e "code"}}<span class="err">{{.}}</span>{{else}}Topik data: <span class="mono" id="topic-preview">{{$f.Prefix}}/{{if $s.Code}}{{$s.Code}}{{else}}KODE{{end}}/tele</span>{{end}}</span>
-        </label>
+          <span class="code-row"><span class="mono">AWLR-</span><input name="lokasi" value="{{$f.Lok}}" maxlength="12" required class="mono" id="f-lok" placeholder="KDR" aria-label="Lokasi" autocapitalize="characters"><span class="mono">-</span><input name="nomor" value="{{$f.No}}" maxlength="3" required class="mono" id="f-no" placeholder="01" inputmode="numeric" aria-label="Nomor"></span>
+          <span class="help">{{with index $e "code"}}<span class="err">{{.}}</span>{{else}}{{if and $s.Code (not $f.Lok)}}Kode lama <span class="mono">{{$s.Code}}</span> belum sesuai format, isi lokasi dan nomor. {{end}}Kode: <span class="mono" id="code-preview">{{if $s.Code}}{{$s.Code}}{{else}}AWLR-LOKASI-01{{end}}</span> &middot; user MQTT alat sama dengan kode (huruf kecil).{{end}}</span>
+        </div>
         <label class="field {{if index $e "name"}}has-error{{end}}">
           <span class="label">Nama stasiun</span>
           <input name="name" value="{{$s.Name}}" maxlength="100" required placeholder="contoh AWLR Siman 2">
@@ -49,7 +49,13 @@
     <section class="card">
       <div class="card-head"><div><h3>Sensor</h3><p class="help">Elevasi = Tinggi sensor ke dasar - Jarak bacaan sensor, lalu ditambah koreksi (cm) bila perlu.</p></div></div>
       {{if $f.IsNew}}
-      <div class="field-row">
+      <div class="radio-cards">
+        <label class="radio-card"><input type="radio" name="dry" value="0" {{if not $s.DryCalib}}checked{{end}}>
+          <span><strong>Isi tinggi sensor</strong><small>Tinggi sensor ke dasar sudah diukur.</small></span></label>
+        <label class="radio-card"><input type="radio" name="dry" value="1" {{if $s.DryCalib}}checked{{end}}>
+          <span><strong>Sungai sedang kering</strong><small>Jarak pertama yang dikirim sensor otomatis jadi tinggi sensor, elevasi mulai dari 0.</small></span></label>
+      </div>
+      <div class="field-row" data-measured {{if $s.DryCalib}}hidden{{end}}>
         <label class="field {{if index $e "sensor_height"}}has-error{{end}}">
           <span class="label">Tinggi sensor ke dasar (m)</span>
           <div class="input-unit"><input name="sensor_height" value="{{if $s.SensorHeight}}{{inputF $s.SensorHeight}}{{end}}" inputmode="decimal" required placeholder="contoh 5"><span>m</span></div>
@@ -62,6 +68,7 @@
         </label>
       </div>
       {{else}}
+      {{if $s.DryCalib}}<p class="help">Menunggu data pertama dari sensor: jarak yang terbaca akan dijadikan tinggi sensor ke dasar (sungai kering, elevasi 0).</p>{{end}}
       <dl class="kv kv-compact">
         <div><dt>Tinggi sensor ke dasar</dt><dd><span class="mono">{{num $s.SensorHeight 3}}</span> m</dd></div>
         <div><dt>Koreksi</dt><dd><span class="mono">{{offsetCM $s.LevelOffset}}</span></dd></div>
@@ -122,7 +129,7 @@
 
     <div class="form-actions">
       <a class="btn btn-ghost" href="/stasiun">Batal</a>
-      <button class="btn btn-primary" type="submit">{{icon "check"}} {{if $f.IsNew}}Tambah Stasiun{{else}}Simpan Perubahan{{end}}</button>
+      <button class="btn btn-primary" type="submit">{{icon "save"}} {{if $f.IsNew}}Tambah Stasiun{{else}}Simpan Perubahan{{end}}</button>
     </div>
   </form>
 

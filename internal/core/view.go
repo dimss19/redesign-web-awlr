@@ -80,10 +80,8 @@ func (s *Service) View(st *store.Station) StationView {
 	if v.Thresholds == nil {
 		v.Thresholds = []store.AlertThreshold{}
 	}
-	for _, p := range []*float64{v.Elevation, v.Distance} {
-		if p != nil && *p < 0 {
-			*p = 0 // pembacaan minus tidak pernah tampil
-		}
+	if v.Distance != nil && *v.Distance < 0 {
+		*v.Distance = 0 // jarak minus = gangguan sensor; elevasi boleh minus
 	}
 	if v.Elevation != nil {
 		v.Alert = st.AlertLevel(*v.Elevation)
